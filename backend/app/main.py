@@ -10,9 +10,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
+from .limiter import limiter
 
 from .database import engine, Base, get_db
 from . import models
@@ -28,15 +28,13 @@ from .security import (
 from .deps import current_user, require_admin, api_key_org
 from .detector import detect
 from .rules import check_bruteforce, check_sqli
-
+from .incidents import attach_detection
+from .routes_incidents import router as incidents_router
 
 # Create new tables if they do not already exist.
 # Existing database tables and records are preserved.
 Base.metadata.create_all(bind=engine)
 
-
-# Configure rate limiting.
-limiter = Limiter(key_func=get_remote_address)
 
 
 app = FastAPI(
@@ -44,7 +42,7 @@ app = FastAPI(
     description="AI-powered intrusion detection backend",
     version="1.0.0"
 )
-
+app.include_router(incidents_router) #adding incidend endpoint in my application
 app.state.limiter = limiter
 app.add_exception_handler(
     RateLimitExceeded,
@@ -352,7 +350,7 @@ def create_event(
                 detail=f"Model detection failed: {str(error)}"
             )
 
-    # Save detection results using the existing database structure.
+        # Save detection results and attach them to incidents.
     for result in detections:
         detection = models.DetectionResult(
             event_id=new_event.id,
@@ -364,6 +362,12 @@ def create_event(
         )
 
         db.add(detection)
+
+        # Assign an ID to the detection before linking it.
+        db.flush()
+
+        # Find an existing incident or create a new one.
+        attach_detection(db, detection, new_event)
 
     db.commit()
 

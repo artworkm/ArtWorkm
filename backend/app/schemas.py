@@ -35,3 +35,12 @@ class AnalysisOut(BaseModel):
     recommended_actions: list[str]
     confidence: Literal["low", "medium", "high"]
     limitations: str
+
+class IncidentUpdate(BaseModel):
+    status: Literal["open", "investigating", "resolved", "false_positive"]
+    note: Optional[str] = None
+
+
+class ReviewIn(BaseModel):
+    decision: Literal["approved", "rejected"]
+    note: Optional[str] = None

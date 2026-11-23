@@ -1,5 +1,14 @@
-
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, JSON
+from sqlalchemy import (
+    Column,
+    Integer,
+    String,
+    Float,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    JSON,
+    Text
+)
 from sqlalchemy.orm import relationship
 from datetime import datetime
 
@@ -114,5 +123,118 @@ class Analysis(Base):
     result = Column(JSON)
     sources = Column(JSON)
     grounded = Column(Boolean, default=False)
+
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class Incident(Base):
+    __tablename__ = "incidents"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    org_id = Column(
+        Integer,
+        ForeignKey("organizations.id"),
+        nullable=False,
+        index=True
+    )
+
+    title = Column(String(200), nullable=False)
+    status = Column(String(20), default="open", index=True)
+    severity = Column(String(20), nullable=False)
+    category = Column(String(50), nullable=False)
+    source_ip = Column(String(64), index=True, nullable=False)
+
+    first_seen = Column(DateTime, nullable=False)
+    last_seen = Column(DateTime, nullable=False)
+
+    detection_count = Column(Integer, default=0)
+    risk_score = Column(Float, nullable=True)
+    resolution_note = Column(Text, nullable=True)
+
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(
+        DateTime,
+        default=datetime.utcnow,
+        onupdate=datetime.utcnow
+    )
+
+
+class IncidentDetection(Base):
+    __tablename__ = "incident_detections"
+
+    incident_id = Column(
+        Integer,
+        ForeignKey("incidents.id"),
+        primary_key=True
+    )
+
+    detection_id = Column(
+        Integer,
+        ForeignKey("detection_results.id"),
+        primary_key=True
+    )
+
+
+class Investigation(Base):
+    __tablename__ = "investigations"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    incident_id = Column(
+        Integer,
+        ForeignKey("incidents.id"),
+        nullable=False,
+        index=True
+    )
+
+    org_id = Column(
+        Integer,
+        ForeignKey("organizations.id"),
+        nullable=False,
+        index=True
+    )
+
+    status = Column(String(20), default="running")
+    review_status = Column(String(20), default="not_required")
+
+    model = Column(String(100), nullable=False)
+
+    risk = Column(JSON, nullable=True)
+    report = Column(JSON, nullable=True)
+    error = Column(Text, nullable=True)
+
+    started_at = Column(DateTime, default=datetime.utcnow)
+    finished_at = Column(DateTime, nullable=True)
+
+    reviewed_by = Column(Integer, nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    review_note = Column(Text, nullable=True)
+
+
+class AgentActivity(Base):
+    __tablename__ = "agent_activity"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    investigation_id = Column(
+        Integer,
+        ForeignKey("investigations.id"),
+        nullable=False,
+        index=True
+    )
+
+    org_id = Column(
+        Integer,
+        ForeignKey("organizations.id"),
+        nullable=False,
+        index=True
+    )
+
+    agent = Column(String(50), nullable=False)
+    status = Column(String(20), nullable=False)
+
+    output = Column(JSON, nullable=False)
+    duration_ms = Column(Integer, default=0)
 
     created_at = Column(DateTime, default=datetime.utcnow)

@@ -79,3 +79,12 @@ def api_key_org(
         )
 
     return org
+
+def require_analyst(user: models.User = Depends(current_user)):
+    if user.role not in ("admin", "analyst"):
+        raise HTTPException(
+            status_code=403,
+            detail="Analyst or admin only"
+        )
+
+    return user

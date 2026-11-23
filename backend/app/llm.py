@@ -8,7 +8,12 @@ OLLAMA = os.getenv("OLLAMA_URL", "http://localhost:11434")
 MODEL = os.getenv("LLM_MODEL", "llama3.2:3b")
 
 
-def call_llm(system: str, user: str, schema: dict) -> dict:
+def call_llm(
+    system: str,
+    user: str,
+    schema: dict,
+    num_ctx: int = 4096
+) -> dict:
     """Ask Ollama for JSON that matches the supplied schema."""
 
     r = requests.post(
@@ -20,7 +25,7 @@ def call_llm(system: str, user: str, schema: dict) -> dict:
             "format": schema,
             "options": {
                 "temperature": 0.1,
-                "num_ctx": 4096
+                "num_ctx": num_ctx
             },
             "messages": [
                 {"role": "system", "content": system},

@@ -23,3 +23,4 @@ httpx
 email-validator
 qdrant-client
 pypdf
+langgraph

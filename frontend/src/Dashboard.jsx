@@ -13,6 +13,18 @@ import {
   CartesianGrid,
 } from "recharts";
 import api from "./api";
+import Navigation from "./components/Navigation";
+import Incidents from "./pages/Incidents";
+import Investigations from "./pages/Investigations";
+import {
+  Activity,
+  ShieldAlert,
+  AlertTriangle,
+  ChartColumn,
+  ChartNoAxesColumn,
+  PieChart as PieChartIcon,
+  Sparkles,
+} from "lucide-react";
 
 const COLORS = {
   critical: "#fb7185",
@@ -44,6 +56,8 @@ export default function Dashboard({ onLogout }) {
   const [stats, setStats] = useState(null);
   const [detections, setDetections] = useState([]);
   const [me, setMe] = useState(null);
+  const [activePage, setActivePage] = useState("overview");
+  const [selectedInvestigationId, setSelectedInvestigationId] = useState(null);
   const [newKey, setNewKey] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -167,6 +181,7 @@ export default function Dashboard({ onLogout }) {
       );
 
       setSelectedAnalysis(response.data);
+      setActivePage("detection-analysis");
     } catch (err) {
       console.error("Detection analysis failed:", err);
 
@@ -189,6 +204,11 @@ export default function Dashboard({ onLogout }) {
     );
   }
 
+  function openInvestigation(investigationId) {
+    setSelectedInvestigationId(investigationId);
+    setActivePage("investigations");
+  }
+
   return (
     <main className="dashboard-shell">
       <div className="ambient ambient-one" />
@@ -198,7 +218,7 @@ export default function Dashboard({ onLogout }) {
         <header className="topbar">
           <div className="brand">
             <div className="brand-mark">
-              <span>✦</span>
+              <span><Sparkles size={24} strokeWidth={1.7} /></span>
             </div>
             <div>
               <h1>Sentinel<span>AI</span></h1>
@@ -228,6 +248,12 @@ export default function Dashboard({ onLogout }) {
           </div>
         </header>
 
+        <Navigation
+          activePage={activePage}
+          onNavigate={setActivePage}
+        />
+        {activePage === "overview" && (
+          <>
         <section className="welcome-section">
           <div>
             <p className="eyebrow">SECURITY OVERVIEW</p>
@@ -263,7 +289,7 @@ export default function Dashboard({ onLogout }) {
           <article className="metric-card metric-cyan">
             <div className="metric-top">
               <span className="metric-label">TOTAL EVENTS</span>
-              <span className="metric-icon">⌁</span>
+              <span className="metric-icon"><Activity size={22} strokeWidth={1.8} /></span>
             </div>
             <strong className="metric-value">
               {(stats?.total_events ?? 0).toLocaleString()}
@@ -275,7 +301,7 @@ export default function Dashboard({ onLogout }) {
           <article className="metric-card metric-violet">
             <div className="metric-top">
               <span className="metric-label">TOTAL DETECTIONS</span>
-              <span className="metric-icon">◎</span>
+              <span className="metric-icon"><AlertTriangle size={22} strokeWidth={1.8} /></span>
             </div>
             <strong className="metric-value">
               {(stats?.total_detections ?? 0).toLocaleString()}
@@ -287,7 +313,7 @@ export default function Dashboard({ onLogout }) {
           <article className="metric-card metric-orange">
             <div className="metric-top">
               <span className="metric-label">HIGH / CRITICAL</span>
-              <span className="metric-icon">⚠</span>
+              <span className="metric-icon"><AlertTriangle size={22} strokeWidth={1.8} /></span>
             </div>
             <strong className="metric-value">
               {urgentCount.toLocaleString()}
@@ -306,7 +332,7 @@ export default function Dashboard({ onLogout }) {
                 <p className="eyebrow">THREAT CLASSIFICATION</p>
                 <h3>Detections by attack type</h3>
               </div>
-              <span className="panel-symbol">▥</span>
+              <span className="panel-symbol"><ChartColumn size={21} strokeWidth={1.8} /></span>
             </div>
 
             {typeData.length > 0 ? (
@@ -357,7 +383,7 @@ export default function Dashboard({ onLogout }) {
               </ResponsiveContainer>
             ) : (
               <div className="empty-chart">
-                <span>◌</span>
+                <span><ChartNoAxesColumn size={28} strokeWidth={1.7} /></span>
                 <p>No attack detections yet</p>
                 <small>Detection data will appear here when available.</small>
               </div>
@@ -370,7 +396,7 @@ export default function Dashboard({ onLogout }) {
                 <p className="eyebrow">RISK DISTRIBUTION</p>
                 <h3>Detections by severity</h3>
               </div>
-              <span className="panel-symbol">◉</span>
+              <span className="panel-symbol"><PieChartIcon size={21} strokeWidth={1.8} /></span>
             </div>
 
             {severityData.length > 0 ? (
@@ -423,7 +449,7 @@ export default function Dashboard({ onLogout }) {
               </div>
             ) : (
               <div className="empty-chart">
-                <span>◌</span>
+                <span><ChartNoAxesColumn size={28} strokeWidth={1.7} /></span>
                 <p>No severity data yet</p>
                 <small>Severity distribution will appear here.</small>
               </div>
@@ -539,8 +565,11 @@ export default function Dashboard({ onLogout }) {
             {detections.length} loaded detections
           </div>
         </section>
+          </>
+        )}
 
-
+        {activePage === "detection-analysis" && (
+          <>
 {analysisError && (
   <div className="notice error-notice">
     {analysisError}
@@ -694,6 +723,22 @@ export default function Dashboard({ onLogout }) {
 )}
 
 
+          </>
+        )}
+                {activePage === "incidents" && (
+          <Incidents
+            userRole={me?.role}
+            onOpenInvestigation={openInvestigation}
+          />
+        )}
+
+        {activePage === "investigations" && (
+          <Investigations
+            investigationId={selectedInvestigationId}
+            userRole={me?.role}
+          />
+        )}
+        {activePage === "api-keys" && (
         <section className="panel integration-panel">
           <div className="integration-copy">
             <p className="eyebrow">CONNECT YOUR SYSTEMS</p>
@@ -726,8 +771,9 @@ export default function Dashboard({ onLogout }) {
           )}
         </section>
 
+        )}
         <footer className="dashboard-footer">
-          <span>✦ SentinelAI</span>
+          <span><Sparkles size={17} strokeWidth={1.7} /> SentinelAI</span>
           <span>Intelligent security. Clear visibility.</span>
         </footer>
       </div>
