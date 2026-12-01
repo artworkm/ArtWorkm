@@ -1,0 +1,301 @@
+{
+  "name": "SentinelAI: Event router",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sentinel-events",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "e0e00ab9-b6bb-4487-89b9-e885c585821e",
+      "name": "Webhook",
+      "webhookId": "6ccc1cb8-8745-4a36-a799-c73612231c83",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QMOs2glrsCwJD23M",
+          "name": "SentinelAI Shared Secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst b = $input.item.json.body;\n\nconst esc = (s) =>\n  String(s ?? \"\")\n    .replace(/&/g, \"&amp;\")\n    .replace(/</g, \"&lt;\")\n    .replace(/>/g, \"&gt;\");\n\nconst icon = {\n  critical: \"🔴\",\n  high: \"🟠\",\n  medium: \"🟡\",\n  low: \"🔵\"\n}[b.severity] || \"⚪\";\n\nlet plain;\n\nif (b.event === \"investigation.completed\") {\n  plain =\n    `${icon} Investigation finished [${b.org_name}]\\n` +\n    `Incident #${b.incident_id}: ${b.title}\\n` +\n    `Risk: ${b.risk_score}/100 (${b.risk_level})\\n` +\n    (b.review_status === \"pending\"\n      ? `⏳ Awaiting your review (${b.actions_needing_approval} action(s) need approval)\\n`\n      : \"\") +\n    `Summary: ${b.summary}\\n` +\n    `Open: ${b.dashboard_url}`;\n} else {\n  plain =\n    `${icon} New ${b.severity} incident [${b.org_name}]\\n` +\n    `#${b.incident_id}: ${b.title}\\nSource: ${b.source_ip}\\n` +\n    `Open: ${b.dashboard_url}`;\n}\n\nreturn {\n  json: {\n    event: b.event,\n    incident_id: b.incident_id,\n    severity: b.severity,\n    plain,\n    text: esc(plain)\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "6b5b626b-379c-421c-a2a6-b5344f24ef43",
+      "name": "Format message"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.event}}",
+                    "rightValue": "incident.alert",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "2656797e-43f2-422c-92ba-6254c639744b"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Incident Alert"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "be9614a4-aa62-4cec-a89e-6d9c50c2a6e4",
+                    "leftValue": "={{$json.event}}",
+                    "rightValue": "investigation.completed",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Investigation Completed"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        448,
+        0
+      ],
+      "id": "ec49da63-b2a9-43e5-871f-8882fba85708",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/automation/auto-investigate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "incident_id",
+              "value": "={{$json.incident_id}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1184,
+        0
+      ],
+      "id": "60b3b8a7-a994-4066-b2c7-6c4615ddcae1",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rX1zpZqnCcvouyiZ",
+          "name": "Sentinel automation"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "40bfa52b-bf62-42e3-852b-8ce664452f20",
+              "leftValue": "={{$json.severity}}",
+              "rightValue": "critical",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        0
+      ],
+      "id": "9d7a981c-0bab-4d02-9831-6398cf0f6e6f",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "sendTo": "artworkm3791@gmail.com",
+        "subject": "=🚨 SentinelAI Critical Incident Alert — #{{$json.incident_id}}",
+        "message": "={{ $json.text.replace(/\\n/g, '<br>') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        0
+      ],
+      "id": "21002793-6c60-47ac-8ce3-b74c2e3a0262",
+      "name": "Send a message",
+      "webhookId": "edfd9466-4d14-4893-b74c-5509da4de1e2",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "dRRja49BozvZnglI",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "artworkm3791@gmail.com",
+        "subject": "=SentinelAI Investigation Completed — #{{$json.incident_id}}",
+        "message": "={{ $json.text.replace(/\\n/g, '<br>') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        112
+      ],
+      "id": "fc57f834-1a5f-424c-bfcf-4cbfff2f05e3",
+      "name": "Send a message1",
+      "webhookId": "7142de9f-7da8-484a-94d8-76f1ff19e748",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "dRRja49BozvZnglI",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Format message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format message": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    },
+    "Send a message1": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "y1h4shZFcg9th4xl",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "9f1ff987-601b-4d8f-84ca-f9243b14b3de",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6426355d1df9b710a6d5b4720113b71c38d99693e68f44a634be5b007d04f550"
+  },
+  "nodeGroups": [],
+  "id": "rjd8jeMKrBN7JGCW",
+  "tags": []
+}

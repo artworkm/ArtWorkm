@@ -19,17 +19,16 @@ def attach_detection(
     db,
     det: models.DetectionResult,
     ev: models.SecurityEvent
-) -> models.Incident:
+) -> tuple[models.Incident, bool]:
 
-    # Use the timestamp field from your existing SecurityEvent model.
+    # Use the existing SecurityEvent timestamp.
     ts = ev.timestamp or datetime.utcnow()
 
-    # Use the event's organization ID and the detection's predicted label.
     org_id = ev.org_id
     category = det.predicted_label
     source_ip = ev.source_ip or "unknown"
 
-    # Find a matching incident that is still active.
+    # Find a matching active incident.
     inc = (
         db.query(models.Incident)
         .filter(
@@ -43,8 +42,10 @@ def attach_detection(
         .first()
     )
 
-    # No matching incident: create a new one.
-    if inc is None:
+    # Remember whether this is a newly created incident.
+    is_new = inc is None
+
+    if is_new:
         inc = models.Incident(
             org_id=org_id,
             title=f"{category} from {source_ip}",
@@ -60,17 +61,22 @@ def attach_detection(
         db.add(inc)
         db.flush()
 
-    # Update the existing or newly created incident.
+    # Remember the previous severity before updating.
+    previous_severity = inc.severity or "none"
+
+    # Update incident information.
     inc.detection_count += 1
     inc.last_seen = max(inc.last_seen, ts)
 
-    if (
-        SEV_ORDER.get(det.severity or "none", 0)
-        > SEV_ORDER.get(inc.severity or "none", 0)
-    ):
-        inc.severity = det.severity
+    new_severity = det.severity or "none"
 
-    # Link this detection to the incident.
+    if (
+        SEV_ORDER.get(new_severity, 0)
+        > SEV_ORDER.get(previous_severity, 0)
+    ):
+        inc.severity = new_severity
+
+    # Link the detection to its incident.
     db.add(
         models.IncidentDetection(
             incident_id=inc.id,
@@ -78,4 +84,14 @@ def attach_detection(
         )
     )
 
-    return inc
+    # Alert for a new high/critical incident,
+    # or when an existing incident first reaches that level.
+    alert = (
+        inc.severity in ("high", "critical")
+        and (
+            is_new
+            or previous_severity not in ("high", "critical")
+        )
+    )
+
+    return inc, alert

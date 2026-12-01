@@ -21,6 +21,22 @@ services:
     volumes:
       - qdrantdata:/qdrant/storage
 
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    container_name: sentinel-n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      GENERIC_TIMEZONE: ${N8N_TZ}
+      TZ: ${N8N_TZ}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - n8ndata:/home/node/.n8n
+
 volumes:
   pgdata:
   qdrantdata:
+  n8ndata:

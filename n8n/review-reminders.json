@@ -1,0 +1,180 @@
+{
+  "name": "Review reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "50bae13c-0d7a-4949-bdd8-eff81d4b5dbf",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8000/automation/pending-reviews?older_than_minutes=30",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "0daaf521-a819-446b-8ffc-2edfa4d7b618",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rX1zpZqnCcvouyiZ",
+          "name": "Sentinel automation"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "07573c1d-8364-4fce-ab15-0270f26d747b",
+              "leftValue": "={{ $json.count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "44b6ca69-a731-4ec9-a6b3-94d8a5fff1c7",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d = $input.item.json;\n\nconst esc = (s) =>\n  String(s ?? \"\")\n    .replace(/&/g, \"&amp;\")\n    .replace(/</g, \"&lt;\")\n    .replace(/>/g, \"&gt;\");\n\nconst investigations = Array.isArray(d.investigations)\n  ? d.investigations\n  : [];\n\nconst lines = investigations.slice(0, 10).map((i) => {\n  const riskScore = i.risk?.score ?? \"N/A\";\n  const riskLevel = i.risk?.level ?? \"unknown\";\n\n  return `• Incident #${i.incident_id} — ${riskLevel} risk (${riskScore}/100)`;\n});\n\nconst plain =\n  `⏳ ${d.count} investigation(s) awaiting your review\\n` +\n  `${lines.join(\"\\n\")}\\n\\n` +\n  `Open SentinelAI: http://localhost:5173`;\n\nreturn {\n  json: {\n    plain,\n    text: esc(plain)\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        -48
+      ],
+      "id": "267b4bd4-749e-43ac-a06a-b2eff692272b",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "sendTo": "artworkm3791@gmail.com",
+        "subject": "Investigations Awaiting Review",
+        "message": "={{ $json.text.replace(/\\n/g, '<br>') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        -48
+      ],
+      "id": "55bb5fd5-5d7d-4204-9e53-daaac6a4daa7",
+      "name": "Send a message",
+      "webhookId": "171ae3b5-bb79-4a0a-a0f2-50d6a216fed8",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "dRRja49BozvZnglI",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "y1h4shZFcg9th4xl",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "d12db763-b547-4ec6-98ac-902a962be310",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6426355d1df9b710a6d5b4720113b71c38d99693e68f44a634be5b007d04f550"
+  },
+  "nodeGroups": [],
+  "id": "GpBVSFAmNWiIPkuq",
+  "tags": []
+}

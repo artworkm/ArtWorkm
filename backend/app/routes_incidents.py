@@ -83,7 +83,33 @@ def _incident_dict(incident: models.Incident) -> dict:
         "resolution_note": incident.resolution_note,
     }
 
+def start_investigation(
+    db: Session,
+    incident: models.Incident,
+    background: BackgroundTasks
+) -> models.Investigation:
 
+    investigation = models.Investigation(
+        incident_id=incident.id,
+        org_id=incident.org_id,
+        status="running",
+        model=MODEL,
+    )
+
+    db.add(investigation)
+
+    if incident.status == "open":
+        incident.status = "investigating"
+
+    db.commit()
+    db.refresh(investigation)
+
+    background.add_task(
+        run_investigation,
+        investigation.id
+    )
+
+    return investigation
 # --------------------------------------------------
 # List incidents
 # --------------------------------------------------
@@ -271,26 +297,10 @@ def investigate(
             detail="An investigation is already running for this incident"
         )
 
-    investigation = models.Investigation(
-        incident_id=incident.id,
-        org_id=user.org_id,
-        status="running",
-        model=MODEL,
-    )
-
-    db.add(investigation)
-
-    if incident.status == "open":
-        incident.status = "investigating"
-
-    db.commit()
-    db.refresh(investigation)
-
-    # Run the investigation in the background.
-    # The API response does not wait for the AI agents.
-    background.add_task(
-        run_investigation,
-        investigation.id
+    investigation = start_investigation(
+        db,
+        incident,
+        background
     )
 
     return {

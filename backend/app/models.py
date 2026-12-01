@@ -238,3 +238,42 @@ class AgentActivity(Base):
     duration_ms = Column(Integer, default=0)
 
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class AutomationKey(Base):
+    __tablename__ = "automation_keys"
+
+    id = Column(Integer, primary_key=True, index=True)
+    org_id = Column(
+        Integer,
+        ForeignKey("organizations.id"),
+        nullable=False,
+        index=True
+    )
+    name = Column(String(100), nullable=False)
+    key_hash = Column(
+        String(64),
+        unique=True,
+        nullable=False,
+        index=True
+    )
+    active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    org_id = Column(
+        Integer,
+        ForeignKey("organizations.id"),
+        nullable=False,
+        index=True
+    )
+    kind = Column(String(50), nullable=False)
+    severity = Column(String(20), nullable=False)
+    title = Column(String(200), nullable=False)
+    incident_id = Column(Integer, nullable=True)
+    delivered = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)

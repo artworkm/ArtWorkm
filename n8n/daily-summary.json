@@ -1,0 +1,136 @@
+{
+  "name": "Daily summary",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "60f7623c-4256-443e-8dcb-1f176c9e2e60",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8000/automation/summary?hours=24",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "43b5f92c-546e-49b7-9026-b278cbd9a377",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rX1zpZqnCcvouyiZ",
+          "name": "Sentinel automation"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst s = $input.item.json;\n\nconst esc = (x) =>\n  String(x ?? \"\")\n    .replace(/&/g, \"&amp;\")\n    .replace(/</g, \"&lt;\")\n    .replace(/>/g, \"&gt;\");\n\nconst labels = Object.entries(s.detections_by_label ?? {})\n  .map(([label, count]) => `${label}: ${count}`)\n  .join(\", \") || \"none\";\n\nconst incidents = Object.entries(s.incidents_by_severity ?? {})\n  .map(([severity, count]) => `${severity}: ${count}`)\n  .join(\", \") || \"none\";\n\nconst plain =\n  `📊 SentinelAI daily summary (last ${s.period_hours}h)\\n` +\n  `Events: ${s.event_count}\\n` +\n  `Detections: ${s.detection_count}\\n` +\n  `Detections by type: ${labels}\\n` +\n  `Incidents by severity: ${incidents}\\n` +\n  `Pending reviews: ${s.pending_reviews}\\n` +\n  `Open SentinelAI: http://localhost:5173`;\n\nreturn {\n  json: {\n    plain,\n    text: esc(plain)\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "e4e000b0-ecb5-4c54-9b6b-ceae001bd0f9",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "sendTo": "artworkm3791@gmail.com",
+        "subject": "SentinelAI Daily Security Summary",
+        "message": "={{ $json.text.replace(/\\n/g, '<br>') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "351b2d69-49c0-4c25-951d-cf4204b3c1b5",
+      "name": "Send a message",
+      "webhookId": "6d075f1c-2fb6-4138-9388-b8a96aa2c0cb",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "dRRja49BozvZnglI",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "y1h4shZFcg9th4xl",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "ae7a4093-6734-4d59-97b6-acd8d46d6d55",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6426355d1df9b710a6d5b4720113b71c38d99693e68f44a634be5b007d04f550"
+  },
+  "nodeGroups": [],
+  "id": "X4ZbbTcAaqe0iitC",
+  "tags": []
+}

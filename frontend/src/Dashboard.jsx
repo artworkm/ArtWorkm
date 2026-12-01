@@ -1,5 +1,4 @@
-
-import { useCallback, useEffect, useMemo, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BarChart,
   Bar,
@@ -59,6 +58,7 @@ export default function Dashboard({ onLogout }) {
   const [activePage, setActivePage] = useState("overview");
   const [selectedInvestigationId, setSelectedInvestigationId] = useState(null);
   const [newKey, setNewKey] = useState("");
+  const [autoKey, setAutoKey] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [keyLoading, setKeyLoading] = useState(false);
@@ -161,6 +161,11 @@ export default function Dashboard({ onLogout }) {
       setKeyLoading(false);
     }
   }
+
+  async function makeAutoKey() {
+  const { data } = await api.post("/automation-keys", { name: "n8n" });
+  setAutoKey(data.automation_key);
+}
 
   async function copyApiKey() {
     try {
@@ -756,6 +761,20 @@ export default function Dashboard({ onLogout }) {
           >
             {keyLoading ? "Generating..." : "+ Create API key"}
           </button>
+          <p>
+  <button
+  className="primary-button"
+  onClick={makeAutoKey}
+>
+  Create automation key (for n8n)
+</button>
+</p>
+
+{autoKey && (
+  <p>
+    Copy now (shown once): <code>{autoKey}</code>
+  </p>
+)}
 
           {newKey && (
             <div className="api-key-result">

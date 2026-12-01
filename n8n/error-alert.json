@@ -1,0 +1,66 @@
+{
+  "name": "SentinelAI: Error alert",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "8ec746d6-c65d-4ddb-91a4-a859c6495b97",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "sendTo": "artworkm3791@gmail.com",
+        "subject": "⚠️ SentinelAI Workflow Failure Alert",
+        "message": "=<p>⚠️ <strong>SentinelAI Automation Failure</strong></p>  <p><strong>Failed workflow:</strong> {{ $json.workflow.name }}</p>  <p><strong>Error message:</strong><br> {{ $json.execution.error.message }}</p>  <p>Please check the failed workflow in n8n and review its execution logs.</p>  <p>Open n8n: <a href=\"http://localhost:5678\">http://localhost:5678</a></p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "156a5ec1-bbd9-4675-a932-171123a00240",
+      "name": "Send a message",
+      "webhookId": "6c198ee3-0910-45c4-9b33-cb23ab9a7541",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "dRRja49BozvZnglI",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "cb061b5d-2f1e-44bb-8df0-c27ab71f14a7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6426355d1df9b710a6d5b4720113b71c38d99693e68f44a634be5b007d04f550"
+  },
+  "nodeGroups": [],
+  "id": "y1h4shZFcg9th4xl",
+  "tags": []
+}

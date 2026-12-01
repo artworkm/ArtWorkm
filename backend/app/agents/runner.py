@@ -3,7 +3,7 @@ import logging
 from datetime import datetime
 
 from ..database import SessionLocal
-from .. import models
+from .. import models, notify
 from .graph import get_graph
 
 
@@ -93,3 +93,12 @@ def run_investigation(investigation_id: int):
         error="; ".join(errors) or None,
         review_status="pending" if needs_review else "not_required",
     )
+    # Notify n8n after the investigation result is saved.
+    try:
+        notify.notify_investigation_done(investigation_id)
+
+    except Exception:
+        log.exception(
+            "Notification failed for investigation %s",
+            investigation_id
+        )

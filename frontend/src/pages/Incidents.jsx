@@ -35,6 +35,7 @@ export default function Incidents({
   onOpenInvestigation,
 }) {
   const [incidents, setIncidents] = useState([]);
+  const [notes, setNotes] = useState([]);
   const [selectedIncident, setSelectedIncident] = useState(null);
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -55,6 +56,7 @@ export default function Incidents({
       const params = filter === "all" ? {} : { status: filter };
       const response = await api.get("/incidents", { params });
       setIncidents(response.data);
+      setNotes((await api.get("/notifications?limit=10")).data);
     } catch (err) {
       setError(
         err.response?.data?.detail ||
@@ -528,6 +530,38 @@ export default function Incidents({
             </>
           )}
         </aside>
+      </div>
+            <div className="card">
+        <h3>Recent alerts</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Type</th>
+              <th>Severity</th>
+              <th>Incident</th>
+              <th>Delivered</th>
+            </tr>
+          </thead>
+          <tbody>
+            {notes.map((n) => (
+              <tr key={n.id}>
+                <td>{String(n.time).slice(0, 19).replace("T", " ")}</td>
+                <td>{n.kind}</td>
+                <td>{n.severity}</td>
+                <td>#{n.incident_id}</td>
+                <td>{n.delivered ? "✓" : "✗"}</td>
+              </tr>
+            ))}
+            {notes.length === 0 && (
+              <tr>
+                <td colSpan="5" className="muted">
+                  No alerts yet.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
     </section>
   );

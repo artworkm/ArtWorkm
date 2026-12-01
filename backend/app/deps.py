@@ -88,3 +88,31 @@ def require_analyst(user: models.User = Depends(current_user)):
         )
 
     return user
+
+def automation_key_org(
+    x_automation_key: str | None = Header(
+        default=None,
+        alias="X-Automation-Key"
+    ),
+    db: Session = Depends(get_db)
+):
+    if not x_automation_key:
+        raise HTTPException(
+            status_code=401,
+            detail="Automation key required"
+        )
+
+    key_hash = hash_api_key(x_automation_key)
+
+    automation_key = db.query(models.AutomationKey).filter(
+        models.AutomationKey.key_hash == key_hash,
+        models.AutomationKey.active == True
+    ).first()
+
+    if not automation_key:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid automation key"
+        )
+
+    return automation_key.org_id

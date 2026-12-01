@@ -83,9 +83,6 @@ def hash_api_key(raw: str) -> str:
     ).hexdigest()
 
 
-def new_api_key():
-    """Generate a new API key and its corresponding hash."""
-
-    raw = "sk_" + secrets.token_urlsafe(32)
-
+def new_api_key(prefix: str = "sk_"):
+    raw = prefix + secrets.token_urlsafe(32)
     return raw, hash_api_key(raw)

@@ -4,7 +4,8 @@ from fastapi import (
     FastAPI,
     Depends,
     HTTPException,
-    Request
+    Request,
+    BackgroundTasks
 )
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
@@ -29,7 +30,9 @@ from .deps import current_user, require_admin, api_key_org
 from .detector import detect
 from .rules import check_bruteforce, check_sqli
 from .incidents import attach_detection
+from . import notify
 from .routes_incidents import router as incidents_router
+from .routes_automation import router as automation_router
 
 # Create new tables if they do not already exist.
 # Existing database tables and records are preserved.
@@ -43,6 +46,7 @@ app = FastAPI(
     version="1.0.0"
 )
 app.include_router(incidents_router) #adding incidend endpoint in my application
+app.include_router(automation_router)
 app.state.limiter = limiter
 app.add_exception_handler(
     RateLimitExceeded,
@@ -271,29 +275,32 @@ def create_api_key(
 # Security events and detection
 # --------------------------------------------------
 
+
 @app.post("/events")
 def create_event(
     event: EventIn,
+    background_tasks: BackgroundTasks,
     organization=Depends(api_key_org),
     db: Session = Depends(get_db)
 ):
     # Store the incoming event using the existing database columns.
     new_event = models.SecurityEvent(
-    org_id=organization.id,
-    source_ip=event.source_ip,
-    dest_ip=None,
-    event_type=event.event_type,
-    request_path=event.request_path,
-    username=None,
-    success=event.success,
-    features=event.features
-)
+        org_id=organization.id,
+        source_ip=event.source_ip,
+        dest_ip=None,
+        event_type=event.event_type,
+        request_path=event.request_path,
+        username=None,
+        success=event.success,
+        features=event.features
+    )
 
     db.add(new_event)
     db.commit()
     db.refresh(new_event)
 
     detections = []
+    alert_incident_ids = []
 
     # Rule 1: Brute-force detection.
     if event.event_type == "auth":
@@ -350,7 +357,7 @@ def create_event(
                 detail=f"Model detection failed: {str(error)}"
             )
 
-        # Save detection results and attach them to incidents.
+    # Save detections and attach them to incidents.
     for result in detections:
         detection = models.DetectionResult(
             event_id=new_event.id,
@@ -363,19 +370,36 @@ def create_event(
 
         db.add(detection)
 
-        # Assign an ID to the detection before linking it.
+        # Assign an ID before linking the detection.
         db.flush()
 
-        # Find an existing incident or create a new one.
-        attach_detection(db, detection, new_event)
+        # Find or create the associated incident.
+        incident, alert = attach_detection(
+            db,
+            detection,
+            new_event
+        )
 
+        # Collect incident IDs that need notifications.
+        if alert:
+            alert_incident_ids.append(incident.id)
+
+    # Commit all detection and incident changes first.
     db.commit()
+
+    # Schedule notifications only after the database commit.
+    for incident_id in alert_incident_ids:
+        background_tasks.add_task(
+            notify.notify_incident_alert,
+            incident_id
+        )
 
     return {
         "event_id": new_event.id,
         "org_id": organization.id,
         "detections": detections
     }
+
 
 
 # --------------------------------------------------
