@@ -344,3 +344,167 @@ All six scenario investigations completed successfully with LLM-generated report
 The evaluation also identified report accuracy and evidence consistency as areas requiring further improvement. Six investigations provide useful initial evidence of pipeline functionality but are insufficient to claim a comprehensive 20+ investigation evaluation or production readiness.
 
 **Evaluation status:** Initial Phase 3 scenario evaluation completed; extended 20+ investigation evaluation remains outstanding.
+
+---
+
+# Phase 4 — n8n Automation Security and Evaluation
+
+## 17. Security Design
+
+SentinelAI integrates n8n for automated incident notifications, investigation workflows, scheduled summaries, and knowledge-base maintenance. The following security controls were implemented to reduce the risks associated with this integration.
+
+| Security risk | Implemented protection |
+|---|---|
+| Unauthorized requests to backend webhooks | Shared-secret authentication using the `X-Sentinel-Secret` header |
+| Compromise of n8n automation credentials | Separate automation keys from ingestion API keys; keys are stored as hashes and restricted to automation endpoints |
+| Unauthorized network access to n8n | n8n is configured to bind to localhost only |
+| Prompt injection through attacker-controlled event data | Alert payloads contain short, controlled fields instead of raw event data |
+| Excessive alert generation | High/critical incident filtering and duplicate-alert prevention |
+| n8n or Telegram service outage | Notification delivery failures are handled without interrupting event ingestion |
+| Loss of n8n encryption key | Encryption key backup is maintained securely |
+| Exposure of sensitive security information | Notifications contain incident identifiers and short summaries rather than complete event payloads |
+
+### 17.1 Known Security Limitations
+
+1. **Single operator notification channel:** All organizations currently share one operator notification channel. A multi-organization deployment should provide separate notification channels and settings for each organization. Per-organization notification settings are planned for Phase 6.
+
+2. **Shared knowledge-base refresh permission:** An automation key belonging to any organization can trigger the shared knowledge-base refresh. The operation is rate-limited to two requests per hour and is idempotent, but a dedicated platform-administrator role would provide stronger access control.
+
+3. **No Telegram approval buttons:** Telegram approval buttons are not implemented because this design would require exposing n8n to the internet. Human approval remains available through the SentinelAI application.
+
+These limitations should be considered before deploying SentinelAI in a multi-tenant production environment.
+
+## 18. Phase 4 Automation Evaluation
+
+The following measures are used to evaluate the reliability and effectiveness of the n8n automation integration.
+
+| Measure | Evaluation method |
+| Webhook acknowledgement latency | Measure the elapsed time between sending an event to the n8n webhook and receiving its HTTP response. Perform five runs and calculate average, minimum, and maximum response times. |
+| Alert latency | Measure the time between sending attack events and receiving the Telegram notification. Perform five runs and compare n8n execution timestamps. |
+| Alert precision | Count how many alerts generated during a scenario run correspond to genuinely warranted incidents. |
+| Duplicate alerts | Count duplicate alerts for the same incident. Expected result: zero. |
+| Resilience | Stop the n8n container, submit attack events, verify that detection and incident creation continue, then restart n8n and verify new notification delivery. |
+| Automatic investigation coverage | Calculate the percentage of high/critical incidents investigated without manual initiation. |
+| Retry safety | Trigger automatic investigation twice for the same incident and verify that only one investigation is started. |
+
+### 18.1 Evaluation Results
+
+The following table is reserved for measurements collected during practical evaluation. Values should be entered only after the corresponding test has been performed.
+
+| Measure | Result | Status |
+|---|---|---|
+| Webhook acknowledgement latency | Average: 2,203.19 ms (5 runs; min: 2,155.43 ms; max: 2,248.96 ms) | Measured |
+| Alert precision | Pending scenario evaluation | Not yet measured |
+| Duplicate alerts | Automated test verifies one alert per incident | Automated test passed |
+| Resilience during n8n outage | Automated test verifies ingestion continues when notification delivery fails | Automated test passed |
+| Automatic investigation coverage | Pending scenario evaluation | Not yet measured |
+| Retry safety | Duplicate investigation request returns an existing investigation without starting another | Automated test passed |
+**Latency measurement method:** Five consecutive requests were sent to the published n8n Event Router using `backend/scripts/test_n8n.py`. The script measured elapsed time around each HTTP POST request using Python's `time.perf_counter()`. All five requests returned HTTP 200. The average webhook acknowledgement time was 2,203.19 ms, with a minimum of 2,155.43 ms and a maximum of 2,248.96 ms. These measurements represent webhook response time, not end-to-end email delivery time.
+
+### 18.2 Automated Test Results
+
+The complete SentinelAI test suite was executed using `pytest -v`.
+
+| Test category | Result |
+|---|---:|
+| Complete project test suite | 46/46 passed |
+| Notification tests | 6/6 passed |
+| Automation tests | 6/6 passed |
+| Total failures | 0 |
+
+The automated tests verified:
+
+- Signed incident notifications sent to n8n.
+- One alert per incident.
+- Organization-scoped notification records.
+- Ingestion continues when n8n is unavailable.
+- No notification is sent when n8n is not configured.
+- Investigation-completed notifications.
+- Authentication requirements for automation endpoints.
+- Separation between ingestion API keys and automation keys.
+- Organization-isolated automation summaries.
+- Idempotent automatic investigations.
+- Protection against accessing another organization's incidents.
+- Knowledge-base refresh endpoint behavior.
+
+**Important:** Automated test results establish the behavior covered by the tests. They do not replace the five-run latency measurement or manual end-to-end evaluation.
+
+### 18.3 Manual End-to-End Integration Test
+
+A manual end-to-end test of the published n8n production workflow was performed on December 4, 2026.
+
+**Test procedure**
+
+1. Executed `backend/scripts/test_n8n.py` to send a test incident alert to the production webhook.
+2. Verified that the webhook returned HTTP 200 with the message that the workflow was started.
+3. Checked the n8n execution to confirm successful execution of the Webhook, Format message, Switch, If, Gmail, and HTTP Request nodes.
+4. Verified that the critical incident alert email was received.
+5. Inspected the HTTP Request response from the SentinelAI backend.
+
+**Results**
+
+| Test | Result |
+|---|---|
+| Production webhook acceptance | Passed (HTTP 200) |
+| Incident alert routing | Passed |
+| Critical incident email delivery | Passed |
+| Backend HTTP Request | Passed |
+| Backend response | Investigation ID 19 returned |
+| Duplicate investigation protection | Passed; recent investigation reused |
+
+The backend returned the following response:
+
+```json
+{
+  "investigation_id": 19,
+  "status": "running",
+  "message": "A recent investigation already exists; duplicate avoided."
+}
+```
+**Additional test: Low-severity alert filtering**
+
+A second manual test was performed using a synthetic low-severity incident (incident ID 26).
+
+**Test procedure**
+
+1. Executed `python backend/scripts/test_n8n.py low`.
+2. Verified that the production webhook returned HTTP 200.
+3. Inspected the If node execution data.
+4. Confirmed that the True Branch contained no output data.
+5. Confirmed that the False Branch contained the low-severity event.
+6. Verified that Gmail and HTTP Request nodes were not executed.
+7. Confirmed that no email notification was received.
+
+**Results**
+| Test | Result |
+|---|---|
+| Low-severity webhook acceptance | Passed (HTTP 200) |
+| Severity condition evaluation | Passed |
+| True Branch | 0 items |
+| False Branch | 1 item |
+| Gmail notification suppression | Passed |
+| Automatic investigation suppression | Passed |
+
+**Conclusion:** The workflow correctly filters low-severity incidents. Only critical-severity incidents proceed through the True Branch to the notification and automatic investigation nodes.
+
+## 19. Phase 4 Evaluation Limitations
+
+- All organizations currently use one operator notification channel.
+- Per-organization notification configuration is deferred to Phase 6.
+- Knowledge-base refresh authorization should eventually use a dedicated platform-administrator role.
+- Telegram approval buttons are not implemented.
+- Webhook acknowledgement latency has been measured over five runs. End-to-end email delivery latency and broader alert precision require additional practical evaluation.
+- Automated tests do not independently establish the reliability of a live Telegram delivery service.
+- The system has been evaluated in a local development environment rather than a production deployment.
+
+## 20. Phase 4 Conclusion
+
+Phase 4 implemented n8n-based automation for incident notifications, investigation completion, review reminders, scheduled summaries, and knowledge-base maintenance.
+
+The integration includes separate automation credentials, shared-secret webhook authentication, organization-scoped notification records, duplicate-alert prevention, and failure handling that prevents n8n outages from interrupting event ingestion.
+
+The complete project test suite passed all 46 tests, including the notification and automation tests.
+
+Webhook acknowledgement latency has been measured over five runs. End-to-end email delivery latency, alert precision, and automatic investigation coverage remain outstanding and require further practical evaluation before quantitative claims can be made.
+
+**Evaluation status:** Phase 4 implementation and automated testing completed. Webhook acknowledgement latency measured; further end-to-end delivery and evaluation measurements remain outstanding.
