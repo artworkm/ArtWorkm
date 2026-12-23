@@ -2,7 +2,7 @@
 from qdrant_client.models import Filter, FieldCondition, MatchValue
 
 from .embed import embed
-from .store import get_client, COLLECTION
+from .store import get_client, COLLECTION, ORG_COLLECTION
 
 
 def search(
@@ -44,3 +44,39 @@ def search(
         out.append(item)
 
     return out
+
+def search_org(
+    org_id: int,
+    query: str,
+    k: int = 5
+) -> list[dict]:
+
+    if org_id <= 0:
+        raise ValueError("org_id must be a positive integer")
+
+    qvec = embed(
+        [query],
+        prefix="search_query: "
+    )[0]
+
+    flt = Filter(
+        must=[
+            FieldCondition(
+                key="org_id",
+                match=MatchValue(value=org_id)
+            )
+        ]
+    )
+
+    res = get_client().query_points(
+        ORG_COLLECTION,
+        query=qvec,
+        limit=k,
+        query_filter=flt,
+        with_payload=True
+    )
+
+    return [
+        {**p.payload, "score": round(p.score, 4)}
+        for p in res.points
+    ]

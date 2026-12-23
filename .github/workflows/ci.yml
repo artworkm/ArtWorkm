@@ -7,6 +7,27 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sentinel
+          POSTGRES_PASSWORD: ci-owner-password
+          POSTGRES_DB: sentinelai_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sentinel -d sentinelai_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://sentinel:ci-owner-password@localhost:5432/sentinelai_test
+      APP_DATABASE_URL: postgresql://sentinel_app:ci-app-password@localhost:5432/sentinelai_test
+      SECRET_KEY: ci-only-secret-key-for-jwt-signing
+      RLS_CONTEXT_SECRET: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -21,5 +42,26 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Bootstrap PostgreSQL database
+        run: python -m backend.scripts.bootstrap_ci
+
       - name: Run automated tests
         run: pytest -v
+
+      - name: Python dependency security audit
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt || true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Frontend dependency security audit
+        run: |
+          cd frontend
+          npm ci
+          npm audit || true

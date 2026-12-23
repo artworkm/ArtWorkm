@@ -5,7 +5,7 @@ import logging
 import re
 import time
 
-from ..database import SessionLocal
+from ..database import SessionLocal, set_org_context
 from .. import models, intel
 from ..analyze import clean
 from ..incidents import SEV_ORDER
@@ -68,6 +68,8 @@ def record_activity(
 ):
     """Save one agent's execution result in agent_activity."""
     with SessionLocal() as db:
+        set_org_context(db, state["org_id"])
+
         db.add(
             models.AgentActivity(
                 investigation_id=state["investigation_id"],
@@ -134,6 +136,7 @@ def coordinator(state: InvState) -> dict:
     """Choose deep investigation for serious or busy incidents."""
 
     with SessionLocal() as db:
+        set_org_context(db, state["org_id"])
         inc = tools.load_incident(
             db,
             state["org_id"],
@@ -158,6 +161,7 @@ def coordinator(state: InvState) -> dict:
 def log_analysis(state: InvState) -> dict:
 
     with SessionLocal() as db:
+        set_org_context(db, state["org_id"])
         facts = tools.incident_facts(
             db,
             state["org_id"],
@@ -219,6 +223,7 @@ def threat_intel(state: InvState) -> dict:
         }
 
     with SessionLocal() as db:
+        set_org_context(db, state["org_id"])
         inc = tools.load_incident(
             db,
             state["org_id"],
@@ -274,6 +279,7 @@ def threat_intel(state: InvState) -> dict:
 def correlation(state: InvState) -> dict:
 
     with SessionLocal() as db:
+        set_org_context(db, state["org_id"])
         result = tools.related_activity(
             db,
             state["org_id"],

@@ -1,4 +1,3 @@
-
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -12,7 +11,7 @@ from fastapi import (
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import models, schemas
+from . import models, schemas, audit
 from .agents.runner import run_investigation
 from .database import get_db
 from .deps import current_user, require_analyst
@@ -106,7 +105,8 @@ def start_investigation(
 
     background.add_task(
         run_investigation,
-        investigation.id
+        investigation.id,
+        incident.org_id
     )
 
     return investigation
@@ -231,8 +231,10 @@ def get_incident(
 # Update incident status
 # --------------------------------------------------
 
+
 @router.patch("/incidents/{incident_id}")
 def update_incident(
+    request: Request,
     incident_id: int,
     body: schemas.IncidentUpdate,
     user: models.User = Depends(require_analyst),
@@ -245,14 +247,34 @@ def update_incident(
         incident_id
     )
 
+    # Capture the previous status before updating.
+    previous_status = incident.status
+
     incident.status = body.status
 
     if body.note:
         incident.resolution_note = body.note[:2000]
 
+    # Record the incident status change.
+    audit.log(
+        db=db,
+        org_id=user.org_id,
+        user_id=user.id,
+        action="incident_status_changed",
+        resource="incident",
+        detail={
+            "incident_id": incident.id,
+            "previous_status": previous_status,
+            "new_status": body.status
+        },
+        ip=request.client.host if request.client else None
+    )
+
+    # Commit the incident update and audit record together.
     db.commit()
 
     return _incident_dict(incident)
+
 
 
 # --------------------------------------------------
@@ -367,8 +389,10 @@ def get_investigation(
 # Human review: approve or reject
 # --------------------------------------------------
 
+
 @router.post("/investigations/{inv_id}/review")
 def review_investigation(
+    request: Request,
     inv_id: int,
     body: schemas.ReviewIn,
     user: models.User = Depends(require_analyst),
@@ -397,6 +421,22 @@ def review_investigation(
         (body.note or "")[:2000] or None
     )
 
+    # Record the investigation review.
+    audit.log(
+        db=db,
+        org_id=user.org_id,
+        user_id=user.id,
+        action="investigation_reviewed",
+        resource="investigation",
+        detail={
+            "investigation_id": investigation.id,
+            "previous_status": "pending",
+            "decision": body.decision
+        },
+        ip=request.client.host if request.client else None
+    )
+
+    # Commit the review and audit record together.
     db.commit()
 
     return {

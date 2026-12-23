@@ -3,7 +3,7 @@ import os
 
 import requests
 
-from .database import SessionLocal
+from .database import SessionLocal, set_org_context
 from . import models
 
 
@@ -70,14 +70,20 @@ def emit(
     return delivered
 
 
-def notify_incident_alert(incident_id: int):
+def notify_incident_alert(incident_id: int, org_id: int):
     """
     Notify n8n about a high or critical incident.
     """
 
     with SessionLocal() as db:
         try:
-            incident = db.get(models.Incident, incident_id)
+            # Apply the organization context before tenant queries.
+            set_org_context(db, org_id)
+
+            incident = db.query(models.Incident).filter(
+                models.Incident.id == incident_id,
+                models.Incident.org_id == org_id
+            ).first()
 
             if not incident:
                 log.warning(
@@ -86,20 +92,17 @@ def notify_incident_alert(incident_id: int):
                 )
                 return
 
-            # Retrieve the organization associated with this incident.
-            organization = db.get(
-                models.Organization,
-                incident.org_id
-            )
+            organization = db.query(models.Organization).filter(
+                models.Organization.id == org_id
+            ).first()
 
             if not organization:
                 log.warning(
                     "Organization %s not found",
-                    incident.org_id
+                    org_id
                 )
                 return
 
-            # Minimal notification payload for n8n.
             payload = {
                 "event": "incident.alert",
                 "incident_id": incident.id,
@@ -112,7 +115,7 @@ def notify_incident_alert(incident_id: int):
 
             emit(
                 db=db,
-                org_id=incident.org_id,
+                org_id=org_id,
                 kind="incident.alert",
                 severity=incident.severity,
                 title=incident.title,
@@ -121,13 +124,17 @@ def notify_incident_alert(incident_id: int):
             )
 
         except Exception:
+            db.rollback()
             log.exception(
                 "Incident notification failed for incident %s",
                 incident_id
             )
 
 
-def notify_investigation_done(investigation_id: int):
+def notify_investigation_done(
+    investigation_id: int,
+    org_id: int
+):
     """
     Notify n8n when an investigation completes and either
     has high/critical risk or requires human review.
@@ -135,10 +142,15 @@ def notify_investigation_done(investigation_id: int):
 
     with SessionLocal() as db:
         try:
-            investigation = db.get(
-                models.Investigation,
-                investigation_id
-            )
+            # Apply the organization context before tenant queries.
+            set_org_context(db, org_id)
+
+            investigation = db.query(
+                models.Investigation
+            ).filter(
+                models.Investigation.id == investigation_id,
+                models.Investigation.org_id == org_id
+            ).first()
 
             if not investigation:
                 log.warning(
@@ -150,10 +162,10 @@ def notify_investigation_done(investigation_id: int):
             if investigation.status != "completed":
                 return
 
-            incident = db.get(
-                models.Incident,
-                investigation.incident_id
-            )
+            incident = db.query(models.Incident).filter(
+                models.Incident.id == investigation.incident_id,
+                models.Incident.org_id == org_id
+            ).first()
 
             if not incident:
                 log.warning(
@@ -162,15 +174,14 @@ def notify_investigation_done(investigation_id: int):
                 )
                 return
 
-            organization = db.get(
-                models.Organization,
-                investigation.org_id
-            )
+            organization = db.query(models.Organization).filter(
+                models.Organization.id == org_id
+            ).first()
 
             if not organization:
                 log.warning(
                     "Organization %s not found",
-                    investigation.org_id
+                    org_id
                 )
                 return
 
@@ -237,7 +248,7 @@ def notify_investigation_done(investigation_id: int):
 
             emit(
                 db=db,
-                org_id=investigation.org_id,
+                org_id=org_id,
                 kind="investigation.completed",
                 severity=str(risk_level),
                 title=title,
@@ -246,6 +257,7 @@ def notify_investigation_done(investigation_id: int):
             )
 
         except Exception:
+            db.rollback()
             log.exception(
                 "Investigation notification failed for investigation %s",
                 investigation_id

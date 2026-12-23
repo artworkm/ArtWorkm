@@ -1,0 +1,11 @@
+your-domain.example.com {
+    handle_path /api/* {
+        reverse_proxy localhost:8000
+    }
+
+    handle {
+        root * ../frontend/dist
+        try_files {path} /index.html
+        file_server
+    }
+}

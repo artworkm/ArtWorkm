@@ -1,4 +1,4 @@
-# SentinelAI — Model Evaluation Report
+﻿# SentinelAI — Model Evaluation Report
 
 ## 1\. Overview
 
@@ -508,3 +508,189 @@ The complete project test suite passed all 46 tests, including the notification 
 Webhook acknowledgement latency has been measured over five runs. End-to-end email delivery latency, alert precision, and automatic investigation coverage remain outstanding and require further practical evaluation before quantitative claims can be made.
 
 **Evaluation status:** Phase 4 implementation and automated testing completed. Webhook acknowledgement latency measured; further end-to-end delivery and evaluation measurements remain outstanding.
+
+---
+
+# Phase 6E — Security Hardening Evaluation
+
+## 21. HTTPS and Reverse Proxy Preparation
+
+A Caddy reverse-proxy configuration was prepared in `infra/Caddyfile` as a template for future deployment.
+
+The current development environment runs entirely on a local Windows machine and does not have a public domain configured.
+
+| Item | Result |
+|---|---|
+| Caddy configuration file | Created |
+| Public domain | Not configured |
+| HTTPS certificate | Not configured |
+| Caddy deployment | Deferred |
+| Local development | Unchanged |
+
+**Deployment limitations:**
+
+- The current FastAPI routes use direct paths rather than an `/api` prefix. The reverse-proxy configuration must be adjusted before deployment.
+- The frontend production directory may require an absolute path depending on the deployment environment.
+- A real domain and appropriate DNS configuration are required before configuring public HTTPS.
+
+Caddy has not been started, and public HTTPS has not been claimed as operational.
+
+## 22. Secrets Management Review
+
+The environment configuration was reviewed to identify weak credentials and prevent accidental exposure of secrets.
+
+### 22.1 Environment File Protection
+
+| Security check | Result |
+|---|---|
+| Root `.env` exists | Passed |
+| Root `.env` excluded by `.gitignore` | Passed |
+| `.env` tracked by Git | No |
+| `.env` present in Git history | No evidence found |
+| Separate `infra/.env` required | No |
+| Hardcoded PostgreSQL Compose password | Removed |
+
+### 22.2 PostgreSQL Credential Rotation
+
+The original PostgreSQL owner password contained a weak placeholder value.
+
+A new randomly generated password was created and applied to the existing PostgreSQL `sentinel` owner role.
+
+The configuration was updated as follows:
+
+- `DATABASE_URL` was updated with the new owner password.
+- `POSTGRES_PASSWORD` was added to the root `.env`.
+- Docker Compose now reads `${POSTGRES_PASSWORD}` instead of containing a hardcoded password.
+- `APP_DATABASE_URL` and the existing `sentinel_app` runtime role were preserved.
+
+**Connection verification:**
+
+| Connection | Database role | Result |
+|---|---|---|
+| `DATABASE_URL` | sentinel | Connected |
+| `APP_DATABASE_URL` | sentinel_app | Connected |
+
+Both connections successfully accessed the `sentinelai` database after rotation.
+
+The existing PostgreSQL containers were not recreated or restarted.
+
+### 22.3 Backup Verification
+
+The existing `sentinelai_phase6a_backup.dump` archive was inspected using PostgreSQL 16.15's `pg_restore --list`.
+
+| Property | Result |
+|---|---|
+| Backup format | CUSTOM |
+| Compression | gzip |
+| Database | sentinelai |
+| Archive entries | 195 |
+| Archive listing | Successful |
+| Test restoration | Not performed |
+
+The archive was readable and contained important Phase 6A security objects, including the `app_private.valid_org_context()` function.
+
+A complete test restoration remains outstanding.
+
+## 23. Dependency Security Audit
+
+### 23.1 Python Dependencies
+
+The Python dependency audit was performed using `pip-audit`.
+
+Command:
+
+`pip-audit -r requirements.txt`
+
+Result:
+
+**No known vulnerabilities found.**
+
+### 23.2 Frontend Dependencies
+
+The initial `npm audit` identified five vulnerabilities:
+
+- Three moderate vulnerabilities.
+- Two critical vulnerabilities.
+
+The affected dependency trees included `cross-spawn`, `minimatch`, and `vite`.
+
+The issues were addressed using:
+
+`npm audit fix`
+
+No forced dependency upgrade was required.
+
+The audit was repeated after the update.
+
+**Final result:**
+
+`found 0 vulnerabilities`
+
+### 23.3 Frontend Production Build
+
+After dependency updates, the production build was executed successfully.
+
+Command:
+
+`npm run build`
+
+Result:
+
+- Vite production build completed successfully.
+- 2,559 modules transformed.
+- Production files generated in `frontend/dist`.
+- Build completed without errors.
+
+A non-blocking warning indicated that the main JavaScript bundle exceeded 500 KB. Further bundle optimization may be beneficial.
+
+## 24. Continuous Integration Security Scanning
+
+The GitHub Actions workflow was extended with dependency security scanning.
+
+The workflow includes:
+
+- Python dependency auditing using `pip-audit`.
+- Frontend dependency auditing using `npm audit`.
+- Node.js setup and reproducible installation using `npm ci`.
+- Existing automated Python tests.
+
+Both audit commands currently use `|| true`, making the scans non-blocking. Therefore, findings are reported in CI logs but do not independently fail the workflow.
+
+The workflow YAML syntax was checked successfully.
+
+**Important:** Successful YAML validation does not establish that the updated workflow has completed a successful GitHub Actions run.
+
+## 25. Phase 6E Evaluation Summary
+
+| Security area | Result |
+|---|---|
+| Caddy deployment template | Prepared |
+| Public HTTPS | Deferred |
+| Environment secret protection | Verified |
+| PostgreSQL owner password rotation | Completed |
+| Runtime database connection | Verified |
+| Docker Compose configuration | Validated |
+| PostgreSQL backup archive inspection | Successful |
+| Python dependency audit | No known vulnerabilities |
+| Frontend dependency audit | Zero vulnerabilities |
+| Frontend production build | Successful |
+| CI security scanning configuration | Added |
+
+### 25.1 Remaining Limitations
+
+1. Public HTTPS deployment requires a real domain and appropriate deployment configuration.
+2. The Caddy proxy configuration requires adjustment to match the current FastAPI route structure.
+3. The PostgreSQL backup has not yet undergone a test restoration.
+4. The frontend JavaScript bundle could benefit from further optimization.
+5. The CI security scans are non-blocking and require inspection of their reported findings.
+6. A successful GitHub Actions execution of the updated workflow has not yet been established.
+
+## 26. Phase 6E Conclusion
+
+Phase 6E improved SentinelAI's security configuration through PostgreSQL credential rotation, environment secret protection, dependency vulnerability remediation, and CI security scanning.
+
+The PostgreSQL owner and runtime connections were verified after credential rotation. Docker Compose successfully validated the updated environment configuration. Both Python and frontend dependency audits completed without known remaining vulnerabilities.
+
+A Caddy reverse-proxy template was prepared for future deployment, but public HTTPS remains deferred because the project currently operates entirely in a local development environment.
+
+**Evaluation status:** Phase 6E security configuration and dependency remediation completed. Public HTTPS deployment and backup restoration testing remain outstanding.

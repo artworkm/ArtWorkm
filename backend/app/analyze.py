@@ -3,11 +3,14 @@ import json
 import re
 
 from sqlalchemy.orm import Session
-
+from .rag.store import ensure_org_collection
 from . import intel, models
 from .llm import call_llm, MODEL
 from .mappings import QUERY_FOR_LABEL, ATTACK_HINT
-from .rag.retrieve import search as search_knowledge
+from .rag.retrieve import (
+    search as search_knowledge,
+    search_org as search_org_knowledge,
+)
 from .schemas import AnalysisOut
 
 
@@ -181,12 +184,36 @@ def run_analysis(db: Session, det: models.DetectionResult) -> dict:
         f"{label} attack detection and mitigation",
     )
 
-    # Retrieve relevant knowledge from the Qdrant collection.
+    # Retrieve shared and organization-specific knowledge.
     try:
-        retrieved = search_knowledge(query, k=6)
+        org_id = db.info.get("org_id")
+
+        if not org_id or org_id <= 0:
+            raise ValueError(
+                "Authenticated organization context is missing."
+            )
+
+        # Ensure the organization-specific collection exists.
+        ensure_org_collection()
+
+        # Retrieve from both knowledge sources.
+        shared_results = search_knowledge(query, k=6)
+        org_results = search_org_knowledge(
+            org_id=org_id,
+            query=query,
+            k=6
+        )
+
+        # Combine results and retain the six highest-scoring sources.
+        retrieved = sorted(
+            shared_results + org_results,
+            key=lambda item: item.get("score", 0),
+            reverse=True
+        )[:6]
+
     except Exception as exc:
         raise AnalysisError(
-            "Knowledge base search failed. Check that Qdrant is running."
+            "Knowledge base search failed. Check Qdrant and organization context."
         ) from exc
 
     # Keep the source records used in the prompt, with stable S1, S2... IDs.

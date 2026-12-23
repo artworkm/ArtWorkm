@@ -14,6 +14,10 @@ class LoginIn(BaseModel):
     email: EmailStr
     password: str
 
+class InviteIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=10)
+    role: Literal["admin", "analyst", "viewer"]
 
 class ApiKeyCreate(BaseModel):
     name: str

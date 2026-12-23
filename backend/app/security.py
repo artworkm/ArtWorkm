@@ -1,5 +1,6 @@
 
 import os
+import hmac
 import secrets
 import hashlib
 
@@ -11,14 +12,47 @@ import jwt
 from dotenv import load_dotenv
 
 
-# Load environment variables from the project's .env file
+# Load environment variables before accessing them.
 load_dotenv()
 
-# Secret key used to sign JWT tokens
+
+# Secret key used to sign JWT tokens.
 SECRET_KEY = os.environ["SECRET_KEY"]
 
-# JWT signing algorithm
+# JWT signing algorithm.
 ALGO = "HS256"
+
+
+# Separate secret used to authenticate PostgreSQL RLS context.
+RLS_CONTEXT_SECRET = os.environ["RLS_CONTEXT_SECRET"]
+
+if len(RLS_CONTEXT_SECRET) != 64:
+    raise ValueError(
+        "RLS_CONTEXT_SECRET must contain 64 hexadecimal characters."
+    )
+
+try:
+    bytes.fromhex(RLS_CONTEXT_SECRET)
+except ValueError as exc:
+    raise ValueError(
+        "RLS_CONTEXT_SECRET must be a valid hexadecimal string."
+    ) from exc
+
+
+def sign_org_context(org_id: int) -> str:
+    """
+    Generate an HMAC-SHA256 signature for an organization ID.
+    """
+    if int(org_id) <= 0:
+        raise ValueError("Organization ID must be positive.")
+
+    message = f"sentinelai:org:{int(org_id)}".encode("utf-8")
+
+    return hmac.new(
+        bytes.fromhex(RLS_CONTEXT_SECRET),
+        message,
+        hashlib.sha256
+    ).hexdigest()
 
 
 # ---------------- Password Security ----------------

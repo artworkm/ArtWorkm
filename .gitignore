@@ -6,3 +6,11 @@ node_modules/
 .ipynb_checkpoints/
 *.joblib
 test.db
+# Database backups
+*.dump
+*backup*.sql
+*.dump.sql
+*.backup
+
+# Local documentation backups
+docs/evaluation_backup.md

@@ -1,5 +1,6 @@
 import secrets
-
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from fastapi import (
     FastAPI,
     Depends,
@@ -10,16 +11,27 @@ from fastapi import (
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-
+from .database import (
+    engine,
+    Base,
+    get_db,
+    set_org_context
+)
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from .limiter import limiter
 
-from .database import engine, Base, get_db
 from . import models
 from . import analyze
+from . import audit
 from .rag.retrieve import search as search_knowledge
-from .schemas import RegisterIn, LoginIn, ApiKeyCreate, EventIn
+from .schemas import (
+    RegisterIn,
+    LoginIn,
+    ApiKeyCreate,
+    EventIn,
+    InviteIn
+)
 from .security import (
     hash_password,
     verify_password,
@@ -33,6 +45,7 @@ from .incidents import attach_detection
 from . import notify
 from .routes_incidents import router as incidents_router
 from .routes_automation import router as automation_router
+from .routes_knowledge import router as knowledge_router
 
 # Create new tables if they do not already exist.
 # Existing database tables and records are preserved.
@@ -47,6 +60,7 @@ app = FastAPI(
 )
 app.include_router(incidents_router) #adding incidend endpoint in my application
 app.include_router(automation_router)
+app.include_router(knowledge_router)
 app.state.limiter = limiter
 app.add_exception_handler(
     RateLimitExceeded,
@@ -80,6 +94,7 @@ def health():
 # Authentication
 # --------------------------------------------------
 
+
 @app.post("/auth/register")
 @limiter.limit("5/minute")
 def register(
@@ -87,92 +102,85 @@ def register(
     data: RegisterIn,
     db: Session = Depends(get_db)
 ):
-    # Check whether the email is already registered.
-    existing_user = db.query(models.User).filter(
-        models.User.email == data.email
-    ).first()
+    # Generate credentials in Python.
+    org_api_key = secrets.token_urlsafe(32)
+    raw_api_key, key_hash = new_api_key()
+    password_hash = hash_password(data.password)
 
-    if existing_user:
+    # Perform registration through the protected PostgreSQL function.
+    result = db.execute(
+        text("""
+            SELECT
+                result_status,
+                user_id,
+                org_id,
+                org_name
+            FROM app_private.register_organization_user(
+                :org_name,
+                :org_api_key,
+                :email,
+                :password_hash,
+                :api_key_hash
+            )
+        """),
+        {
+            "org_name": data.org_name,
+            "org_api_key": org_api_key,
+            "email": data.email,
+            "password_hash": password_hash,
+            "api_key_hash": key_hash
+        }
+    ).mappings().one()
+
+    # Handle registration errors.
+    if result["result_status"] == "email_exists":
+        db.rollback()
         raise HTTPException(
             status_code=400,
             detail="Email is already registered."
         )
 
-        # Check whether the organization already exists.
-    existing_org = db.query(models.Organization).filter(
-        models.Organization.name == data.org_name
-    ).first()
-
-    if existing_org:
-        # Allow the first administrator to join an existing
-        # organization only when it has no registered users.
-        existing_org_user = db.query(models.User).filter(
-            models.User.org_id == existing_org.id
-        ).first()
-
-        if existing_org_user:
-            raise HTTPException(
-                status_code=400,
-                detail="Organization already has a registered user."
-            )
-
-        # Reuse the existing Phase 1B organization.
-        organization = existing_org
-
-    else:
-        # Create a new organization if it does not exist.
-        organization = models.Organization(
-            name=data.org_name,
-            api_key=secrets.token_urlsafe(32)
+    if result["result_status"] == "organization_has_user":
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="Organization already has a registered user."
         )
 
-        db.add(organization)
-        db.flush()
+    if result["result_status"] != "success":
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Registration failed."
+        )
 
-    # Create the administrator account.
-    user = models.User(
-        email=data.email,
-        password_hash=hash_password(data.password),
-        role="admin",
-        org_id=organization.id
-    )
-
-    db.add(user)
-
-    # Create the organization's first API key.
-    raw_api_key, key_hash = new_api_key()
-
-    api_key = models.ApiKey(
-        org_id=organization.id,
-        name="Default API Key",
-        key_hash=key_hash,
-        active=True
-    )
-
-    db.add(api_key)
+    # Commit the successful registration.
     db.commit()
 
-    db.refresh(user)
-    db.refresh(organization)
+    user_id = result["user_id"]
+    org_id = result["org_id"]
+    org_name = result["org_name"]
 
-    # Create a JWT for the newly registered user.
+    # Set the signed organization context.
+    set_org_context(db, org_id)
+
+    # Create a JWT for the newly registered administrator.
     token = create_token(
-        user_id=user.id,
-        org_id=organization.id,
-        role=user.role
+        user_id=user_id,
+        org_id=org_id,
+        role="admin"
     )
 
     return {
         "message": "Registration successful",
-        "user_id": user.id,
-        "email": user.email,
-        "org_id": organization.id,
-        "org_name": organization.name,
+        "user_id": user_id,
+        "email": data.email,
+        "org_id": org_id,
+        "org_name": org_name,
         "access_token": token,
         "token_type": "bearer",
         "api_key": raw_api_key
     }
-
 
 @app.post("/auth/login")
 @limiter.limit("10/minute")
@@ -181,31 +189,55 @@ def login(
     data: LoginIn,
     db: Session = Depends(get_db)
 ):
-    user = db.query(models.User).filter(
-        models.User.email == data.email
-    ).first()
+    result = db.execute(
+        text("""
+            SELECT
+                user_id,
+                org_id,
+                user_role,
+                password_hash
+            FROM app_private.lookup_user_for_login(:email)
+        """),
+        {"email": data.email}
+    )
+
+    user = result.mappings().first()
 
     if not user or not verify_password(
         data.password,
-        user.password_hash
+        user["password_hash"]
     ):
         raise HTTPException(
             status_code=401,
-            detail="Invalid email or password."
+            detail="Invalid email or password"
         )
 
-    token = create_token(
-        user_id=user.id,
-        org_id=user.org_id,
-        role=user.role
+    # Establish the signed organization context.
+    set_org_context(db, user["org_id"])
+
+    # Record successful login.
+    audit.log(
+        db=db,
+        org_id=user["org_id"],
+        user_id=user["user_id"],
+        action="login_success",
+        resource="user",
+        detail={"role": user["user_role"]},
+        ip=request.client.host if request.client else None
+    )
+
+    db.commit()
+
+    access_token = create_token(
+        user_id=user["user_id"],
+        org_id=user["org_id"],
+        role=user["user_role"]
     )
 
     return {
-        "access_token": token,
+        "access_token": access_token,
         "token_type": "bearer"
     }
-
-
 @app.get("/auth/me")
 def get_current_user(user=Depends(current_user)):
     return {
@@ -238,13 +270,106 @@ def get_organizations(
         for org in organizations
     ]
 
+# --------------------------------------------------
+# User management
+# --------------------------------------------------
+
+
+@app.post("/users/invite")
+def invite_user(
+    request: Request,
+    body: InviteIn,
+    admin=Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    email = str(body.email).strip().lower()
+
+    # Check whether the email already exists in this organization.
+    existing_user = db.query(models.User).filter_by(
+        email=email
+    ).first()
+
+    if existing_user:
+        raise HTTPException(
+            status_code=409,
+            detail="Email already registered"
+        )
+
+    user = models.User(
+        email=email,
+        password_hash=hash_password(body.password),
+        role=body.role,
+        org_id=admin.org_id
+    )
+
+    db.add(user)
+
+    try:
+        # Insert the user first so its ID is available for the audit log.
+        db.flush()
+
+        audit.log(
+            db=db,
+            org_id=admin.org_id,
+            user_id=admin.id,
+            action="user_invited",
+            resource="user",
+            detail={
+                "invited_user_id": user.id,
+                "email": user.email,
+                "role": user.role
+            },
+            ip=request.client.host if request.client else None
+        )
+
+        # Commit the invitation and audit record together.
+        db.commit()
+        db.refresh(user)
+
+    except IntegrityError:
+        db.rollback()
+
+        # Also handles an email registered in another organization.
+        # The global unique constraint prevents duplicate accounts.
+        raise HTTPException(
+            status_code=409,
+            detail="Email already registered"
+        )
+
+    return {
+        "id": user.id,
+        "email": user.email,
+        "role": user.role
+    }
+
+
+
+@app.get("/users")
+def list_users(
+    admin=Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    rows = db.query(models.User).filter_by(
+        org_id=admin.org_id
+    ).order_by(models.User.id).all()
+
+    return [
+        {
+            "id": user.id,
+            "email": user.email,
+            "role": user.role
+        }
+        for user in rows
+    ]
 
 # --------------------------------------------------
 # API key management
 # --------------------------------------------------
 
+
 @app.post("/api-keys")
 def create_api_key(
+    request: Request,
     data: ApiKeyCreate,
     user=Depends(require_admin),
     db: Session = Depends(get_db)
@@ -259,6 +384,25 @@ def create_api_key(
     )
 
     db.add(api_key)
+
+    # Flush to obtain the new API key ID without committing yet.
+    db.flush()
+
+    # Record API key creation in the audit log.
+    audit.log(
+        db=db,
+        org_id=user.org_id,
+        user_id=user.id,
+        action="api_key_created",
+        resource="api_key",
+        detail={
+            "api_key_id": api_key.id,
+            "name": api_key.name
+        },
+        ip=request.client.host if request.client else None
+    )
+
+    # Commit the API key and audit record together.
     db.commit()
     db.refresh(api_key)
 
@@ -383,7 +527,6 @@ def create_event(
         # Collect incident IDs that need notifications.
         if alert:
             alert_incident_ids.append(incident.id)
-
     # Commit all detection and incident changes first.
     db.commit()
 
@@ -391,7 +534,8 @@ def create_event(
     for incident_id in alert_incident_ids:
         background_tasks.add_task(
             notify.notify_incident_alert,
-            incident_id
+            incident_id,
+            organization.id
         )
 
     return {
@@ -608,3 +752,36 @@ def search_knowledge_base(
             status_code=503,
             detail="Knowledge base search is unavailable. Check Qdrant."
         )
+
+
+@app.get("/audit-logs")
+def get_audit_logs(
+    limit: int = 100,
+    admin=Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    # Restrict the requested number of records.
+    limit = max(1, min(limit, 500))
+
+    # RLS provides an additional database-level organization boundary.
+    logs = (
+        db.query(models.AuditLog)
+        .filter(models.AuditLog.org_id == admin.org_id)
+        .order_by(models.AuditLog.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+
+    return [
+        {
+            "id": log.id,
+            "org_id": log.org_id,
+            "user_id": log.user_id,
+            "action": log.action,
+            "resource": log.resource,
+            "detail": log.detail,
+            "ip_address": log.ip_address,
+            "created_at": log.created_at
+        }
+        for log in logs
+    ]

@@ -277,3 +277,29 @@ class Notification(Base):
     incident_id = Column(Integer, nullable=True)
     delivered = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    org_id = Column(
+        Integer,
+        ForeignKey("organizations.id"),
+        nullable=False,
+        index=True
+    )
+
+    user_id = Column(Integer, nullable=True)
+
+    action = Column(String(100), nullable=False)
+    resource = Column(String(100), nullable=False)
+
+    detail = Column(JSON, nullable=True)
+    ip_address = Column(String(64), nullable=True)
+
+    created_at = Column(
+        DateTime,
+        default=datetime.utcnow,
+        index=True
+    )

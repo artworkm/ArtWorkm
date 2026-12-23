@@ -1,6 +1,6 @@
 ﻿from sqlalchemy import select
 
-from app.database import SessionLocal
+from app.database import AdminSessionLocal
 from app import models, incidents
 
 
@@ -8,7 +8,7 @@ def main():
     attached = 0
     skipped = 0
 
-    with SessionLocal() as db:
+    with AdminSessionLocal() as db:
         linked_detection_ids = select(
             models.IncidentDetection.detection_id
         )
