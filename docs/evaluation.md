@@ -1,4 +1,4 @@
-﻿# SentinelAI — Model Evaluation Report
+# SentinelAI — Model Evaluation Report
 
 ## 1\. Overview
 
@@ -407,7 +407,7 @@ The complete SentinelAI test suite was executed using `pytest -v`.
 
 | Test category | Result |
 |---|---:|
-| Complete project test suite | 46/46 passed |
+| Complete project test suite | 46/46 passed (original Phase 4 run); latest expanded suite: 65/65 passed |
 | Notification tests | 6/6 passed |
 | Automation tests | 6/6 passed |
 | Total failures | 0 |
@@ -658,7 +658,7 @@ Both audit commands currently use `|| true`, making the scans non-blocking. Ther
 
 The workflow YAML syntax was checked successfully.
 
-**Important:** Successful YAML validation does not establish that the updated workflow has completed a successful GitHub Actions run.
+**CI verification:** GitHub Actions run #9 completed successfully on the `main` branch for commit `ff3e51d`. The automated test step passed, confirming that the updated CI workflow runs successfully on GitHub.
 
 ## 25. Phase 6E Evaluation Summary
 
@@ -683,7 +683,7 @@ The workflow YAML syntax was checked successfully.
 3. The PostgreSQL backup has not yet undergone a test restoration.
 4. The frontend JavaScript bundle could benefit from further optimization.
 5. The CI security scans are non-blocking and require inspection of their reported findings.
-6. A successful GitHub Actions execution of the updated workflow has not yet been established.
+6. GitHub Actions CI has passed, but the Python and frontend dependency security audits remain non-blocking because their commands use `|| true`.
 
 ## 26. Phase 6E Conclusion
 
@@ -694,3 +694,76 @@ The PostgreSQL owner and runtime connections were verified after credential rota
 A Caddy reverse-proxy template was prepared for future deployment, but public HTTPS remains deferred because the project currently operates entirely in a local development environment.
 
 **Evaluation status:** Phase 6E security configuration and dependency remediation completed. Public HTTPS deployment and backup restoration testing remain outstanding.
+
+## 27. Phase 6F — Automated Security and Isolation Testing
+
+Phase 6F focused on validating the security controls introduced during Phase 6 through automated tests.
+
+### 27.1 Local Test Results
+
+The expanded automated test suite was executed locally using:
+
+`pytest -v`
+
+**Result:**
+
+- 65 tests passed.
+- 0 tests failed.
+- The test suite completed successfully.
+
+The expanded suite includes automated coverage for:
+
+- PostgreSQL-backed application testing.
+- API analysis endpoint behavior.
+- Role-based access control (RBAC).
+- Audit logging.
+- Incident and investigation permissions.
+- Authentication and authorization behavior.
+
+### 27.2 Continuous Integration Verification
+
+The updated test suite was also verified through GitHub Actions.
+
+| Verification | Result |
+|---|---|
+| GitHub Actions run | #9 |
+| Branch | `main` |
+| Commit | `ff3e51d` |
+| Automated CI test step | Passed |
+| Overall workflow | Successful |
+
+The CI environment uses PostgreSQL 16 and the test database bootstrap process.
+
+### 27.3 Evaluation Limitations
+
+- Passing automated tests does not prove that every possible tenant-isolation attack has been prevented.
+- Production deployment and independent security penetration testing have not yet been completed.
+- Dependency audit commands remain non-blocking, as documented in Section 24.
+
+**Evaluation status:** Phase 6F automated testing completed successfully, with further independent security validation remaining desirable.
+
+## 28. Phase 6G — Evaluation Status
+
+Phase 6G focuses on evaluating SentinelAI's security, reliability, and detection capabilities using the implemented Phase 6 architecture.
+
+Existing evaluation evidence is documented in the earlier sections of this report, including:
+
+- CICIDS2017 model performance and cross-dataset generalization.
+- RAG retrieval accuracy and manual analysis quality.
+- Multi-agent investigation results.
+- Automation and notification testing.
+- PostgreSQL row-level security and tenant-isolation verification.
+- RBAC and audit logging tests.
+- Automated test suite and CI results.
+
+### 28.1 Remaining Evaluation Work
+
+The following work remains before Phase 6G can be considered complete:
+
+1. Consolidate the existing evaluation results into a final Phase 6 assessment.
+2. Perform additional tenant-isolation tests covering unauthorized and missing organization contexts.
+3. Expand evaluation of detection and analysis quality using representative security datasets.
+4. Assess RAG retrieval and generated analysis quality with a larger evaluation set.
+5. Evaluate operational resilience and document any remaining security limitations.
+
+**Evaluation status:** In progress. Phase 6G is not yet complete.
