@@ -707,7 +707,7 @@ The expanded automated test suite was executed locally using:
 
 **Result:**
 
-- 65 tests passed.
+- 66 tests passed.
 - 0 tests failed.
 - The test suite completed successfully.
 
@@ -719,6 +719,7 @@ The expanded suite includes automated coverage for:
 - Audit logging.
 - Incident and investigation permissions.
 - Authentication and authorization behavior.
+- Direct PostgreSQL RLS enforcement, including valid signatures, invalid signatures, and missing organization contexts.
 
 ### 27.2 Continuous Integration Verification
 
@@ -761,9 +762,8 @@ Existing evaluation evidence is documented in the earlier sections of this repor
 The following work remains before Phase 6G can be considered complete:
 
 1. Consolidate the existing evaluation results into a final Phase 6 assessment.
-2. Perform additional tenant-isolation tests covering unauthorized and missing organization contexts.
-3. Expand evaluation of detection and analysis quality using representative security datasets.
-4. Assess RAG retrieval and generated analysis quality with a larger evaluation set.
-5. Evaluate operational resilience and document any remaining security limitations.
+2. Expand evaluation of detection and analysis quality using representative security datasets.
+3. Assess RAG retrieval and generated analysis quality with a larger evaluation set.
+4. Evaluate operational resilience and document any remaining security limitations.
 
 **Evaluation status:** In progress. Phase 6G is not yet complete.
