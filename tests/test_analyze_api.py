@@ -34,6 +34,18 @@ def setup(client, monkeypatch, llm_output=None):
         "search_knowledge",
         lambda q, k=6: SOURCES
     )
+    # Mock organization-specific Qdrant retrieval.
+    monkeypatch.setattr(
+        analyze,
+        "ensure_org_collection",
+        lambda: None
+    )
+
+    monkeypatch.setattr(
+        analyze,
+        "search_org_knowledge",
+        lambda org_id, query, k=6: []
+    )
 
     # Mock threat intelligence enrichment.
     monkeypatch.setattr(
