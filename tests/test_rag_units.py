@@ -117,3 +117,69 @@ def test_search_org_rejects_invalid_organization():
             org_id=0,
             query="security policy"
         )
+
+
+def test_search_kev_exact_matches_cve_metadata(monkeypatch):
+    class FakeQdrant:
+        def scroll(self, collection_name, **kwargs):
+            self.collection_name = collection_name
+            self.kwargs = kwargs
+
+            return (
+                [
+                    SimpleNamespace(
+                        payload={
+                            "kind": "kev",
+                            "cve_id": "CVE-2024-27834",
+                            "vendor": "Apple"
+                        }
+                    )
+                ],
+                None
+            )
+
+    fake_client = FakeQdrant()
+
+    monkeypatch.setattr(
+        retrieve,
+        "get_client",
+        lambda: fake_client
+    )
+
+    results = retrieve.search_kev_exact("cve-2024-27834")
+
+    assert fake_client.collection_name == retrieve.COLLECTION
+
+    conditions = fake_client.kwargs["scroll_filter"].must
+
+    assert conditions[0].key == "kind"
+    assert conditions[0].match.value == "kev"
+    assert conditions[1].key == "cve_id"
+    assert conditions[1].match.value == "CVE-2024-27834"
+
+    assert fake_client.kwargs["limit"] == 1
+    assert len(results) == 1
+    assert results[0]["cve_id"] == "CVE-2024-27834"
+
+
+def test_search_kev_exact_returns_empty_when_missing(monkeypatch):
+    class FakeQdrant:
+        def scroll(self, collection_name, **kwargs):
+            return [], None
+
+    monkeypatch.setattr(
+        retrieve,
+        "get_client",
+        lambda: FakeQdrant()
+    )
+
+    assert retrieve.search_kev_exact("CVE-2099-12345") == []
+
+
+@pytest.mark.parametrize(
+    "cve_id",
+    ["invalid", "CVE-123-4567", "", "CVE-2024-ABC"]
+)
+def test_search_kev_exact_rejects_invalid_identifier(cve_id):
+    with pytest.raises(ValueError, match="Invalid CVE identifier"):
+        retrieve.search_kev_exact(cve_id)

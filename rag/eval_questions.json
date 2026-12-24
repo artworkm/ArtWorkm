@@ -116,7 +116,299 @@
     "expect_title": "Logging"
   },
   {
-    "q": "How can unnecessary exposed network services be reduced?",
-    "expect_technique": "T1046"
+    "q": "Which ATT&CK technique involves disabling system recovery features to prevent restoration?",
+    "expect_technique": "T1490"
+  },
+  {
+    "q": "What is CVE-2024-27834 affecting Apple Multiple Products, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2024-27834"
+  },
+  {
+    "q": "What is CVE-2026-119977 affecting WordPress WordPress Core, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-119977"
+  },
+  {
+    "q": "What is CVE-2026-118527 affecting Ivanti Connect Secure, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-118527"
+  },
+  {
+    "q": "What is CVE-2026-111357 affecting Ivanti Connect Secure, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-111357"
+  },
+  {
+    "q": "What is CVE-2026-97229 affecting GitLab Community Edition and Enterprise Edition, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-97229"
+  },
+  {
+    "q": "What is CVE-2026-76418 affecting Cisco Secure Firewall ASA Software and Cisco Secure FTD Software, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-76418"
+  },
+  {
+    "q": "What is CVE-2026-41709 affecting Broadcom VMware ESX, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-41709"
+  },
+  {
+    "q": "What is CVE-2026-46300 affecting Linux Kernel, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-46300"
+  },
+  {
+    "q": "What is CVE-2026-48356 affecting Adobe Commerce and Magento, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-48356"
+  },
+  {
+    "q": "What is CVE-2026-111497 affecting Google Brotli, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-111497"
+  },
+  {
+    "q": "What is CVE-2026-109618 affecting PHP Group PHP, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-109618"
+  },
+  {
+    "q": "What is CVE-2026-109619 affecting PHP Group PHP, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-109619"
+  },
+  {
+    "q": "What is CVE-2026-114625 affecting Arista VeloCloud Orchestrator, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-114625"
+  },
+  {
+    "q": "What is CVE-2026-110447 affecting Collabora Collabora Online – Built-in CODE Server, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-110447"
+  },
+  {
+    "q": "What is CVE-2026-106931 affecting EG Secure Solutions SiteGuard Server Edition, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-106931"
+  },
+  {
+    "q": "What is CVE-2026-96656 affecting Plex Media Server, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-96656"
+  },
+  {
+    "q": "What is CVE-2026-96655 affecting Plex Media Server, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-96655"
+  },
+  {
+    "q": "What is CVE-2026-96654 affecting Plex Media Server, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-96654"
+  },
+  {
+    "q": "What is CVE-2026-96652 affecting Plex Media Server, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-96652"
+  },
+  {
+    "q": "What is CVE-2026-110936 affecting Siemens Software Center, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-110936"
+  },
+  {
+    "q": "What is CVE-2026-102764 affecting BeyondTrust Remote Support, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-102764"
+  },
+  {
+    "q": "What is CVE-2025-61624 affecting Fortinet Multiple Products, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2025-61624"
+  },
+  {
+    "q": "What is CVE-2026-21589 affecting Atlassian Multiple Products, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-21589"
+  },
+  {
+    "q": "What is CVE-2026-105134 affecting Ahsay AhsayCBS, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-105134"
+  },
+  {
+    "q": "What is CVE-2026-76519 affecting Cisco Secure Email Gateway, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-76519"
+  },
+  {
+    "q": "What is CVE-2026-105133 affecting Ahsay AhsayCBS, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-105133"
+  },
+  {
+    "q": "What is CVE-2026-0322 affecting Palo Alto Networks PAN-OS, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-0322"
+  },
+  {
+    "q": "What is CVE-2026-104935 affecting Ivanti Connect Secure, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-104935"
+  },
+  {
+    "q": "What is CVE-2026-96951 affecting Microsoft Windows, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2026-96951"
+  },
+  {
+    "q": "What is CVE-2015-5477 affecting ISC BIND, and what vulnerability does it involve?",
+    "expect_cve_id": "CVE-2015-5477"
+  },
+  {
+    "q": "How do attackers use scheduled tasks to maintain execution or persistence?",
+    "expect_technique": "T1053.005"
+  },
+  {
+    "q": "Which ATT&CK technique involves extracting credentials from operating system memory or credential stores?",
+    "expect_technique": "T1003"
+  },
+  {
+    "q": "How can attackers maintain access through externally accessible remote services?",
+    "expect_technique": "T1133"
+  },
+  {
+    "q": "Which technique describes phishing that delivers a malicious attachment?",
+    "expect_technique": "T1566.001"
+  },
+  {
+    "q": "How do attackers discover operating system and hardware details on a compromised host?",
+    "expect_technique": "T1082"
+  },
+  {
+    "q": "Which technique involves inserting malicious code into another running process?",
+    "expect_technique": "T1055"
+  },
+  {
+    "q": "How do attackers move laterally using SMB and Windows administrative shares?",
+    "expect_technique": "T1021.002"
+  },
+  {
+    "q": "Which ATT&CK technique covers executing commands through shells or scripting languages?",
+    "expect_technique": "T1059"
+  },
+  {
+    "q": "How can attackers enumerate active network connections on a compromised system?",
+    "expect_technique": "T1049"
+  },
+  {
+    "q": "Which technique describes stealing data through an established command and control channel?",
+    "expect_technique": "T1041"
+  },
+  {
+    "q": "How do attackers execute malicious commands using PowerShell?",
+    "expect_technique": "T1059.001"
+  },
+  {
+    "q": "Which technique uses Windows Registry Run keys or startup folders to establish persistence?",
+    "expect_technique": "T1547.001"
+  },
+  {
+    "q": "How can attackers abuse legitimate user accounts to gain initial access or maintain persistence?",
+    "expect_technique": "T1078"
+  },
+  {
+    "q": "Which technique involves disguising malicious files or information through obfuscation?",
+    "expect_technique": "T1027"
+  },
+  {
+    "q": "How do attackers remove files to hide evidence of their activity?",
+    "expect_technique": "T1070.004"
+  },
+  {
+    "q": "Which technique involves discovering other computers and systems on a network?",
+    "expect_technique": "T1018"
+  },
+  {
+    "q": "How do attackers transfer additional tools or files into a compromised environment?",
+    "expect_technique": "T1105"
+  },
+  {
+    "q": "Which ATT&CK technique describes lateral movement using Remote Desktop Protocol?",
+    "expect_technique": "T1021.001"
+  },
+  {
+    "q": "Which technique involves encrypting data to disrupt systems and cause operational impact?",
+    "expect_technique": "T1486"
+  },
+  {
+    "q": "What protections help prevent brute-force attacks against login endpoints?",
+    "expect_title": "Authentication"
+  },
+  {
+    "q": "How should applications securely manage authentication sessions?",
+    "expect_title": "Authentication"
+  },
+  {
+    "q": "What rate-limiting controls help prevent credential stuffing?",
+    "expect_title": "Credential_Stuffing"
+  },
+  {
+    "q": "How can an application validate untrusted input before processing it?",
+    "expect_title": "Input_Validation"
+  },
+  {
+    "q": "Why should security logs record the identity and source of suspicious requests?",
+    "expect_title": "Logging"
+  },
+  {
+    "q": "What information should be included when logging authentication failures?",
+    "expect_title": "Logging"
+  },
+  {
+    "q": "How can parameterized SQL queries prevent injection vulnerabilities?",
+    "expect_title": "SQL_Injection"
+  },
+  {
+    "q": "What application-level protections help reduce denial of service risks?",
+    "expect_title": "Denial_of_Service"
+  },
+  {
+    "q": "How can request-size limits and resource controls protect web applications from denial of service?",
+    "expect_title": "Denial_of_Service"
+  },
+  {
+    "q": "What evidence should an analyst collect when investigating a suspected botnet infection?",
+    "category": "playbook",
+    "expect_title": "botnet-c2"
+  },
+  {
+    "q": "How can an analyst identify suspicious command and control traffic?",
+    "category": "playbook",
+    "expect_title": "botnet-c2"
+  },
+  {
+    "q": "What containment steps should follow confirmation of a compromised botnet host?",
+    "category": "playbook",
+    "expect_title": "botnet-c2"
+  },
+  {
+    "q": "How should an incident responder investigate repeated failed login attempts?",
+    "category": "playbook",
+    "expect_title": "brute-force"
+  },
+  {
+    "q": "What steps should be taken after discovering a successful login following password guessing?",
+    "category": "playbook",
+    "expect_title": "brute-force"
+  },
+  {
+    "q": "How can an organization contain an account compromised through brute force?",
+    "category": "playbook",
+    "expect_title": "brute-force"
+  },
+  {
+    "q": "What should an incident response team do when a distributed denial of service attack is detected?",
+    "category": "playbook",
+    "expect_title": "ddos-dos"
+  },
+  {
+    "q": "How can analysts distinguish a denial of service attack from legitimate traffic spikes?",
+    "category": "playbook",
+    "expect_title": "ddos-dos"
+  },
+  {
+    "q": "What investigation steps should follow detection of a network port scan?",
+    "category": "playbook",
+    "expect_title": "port-scan"
+  },
+  {
+    "q": "How should exposed services discovered during port scanning be assessed and secured?",
+    "category": "playbook",
+    "expect_title": "port-scan"
+  },
+  {
+    "q": "What immediate response steps should follow detection of a SQL injection attack?",
+    "category": "playbook",
+    "expect_title": "sql-injection"
+  },
+  {
+    "q": "How should analysts investigate suspicious web requests that may exploit an application vulnerability?",
+    "category": "playbook",
+    "expect_title": "web-attack"
   }
 ]

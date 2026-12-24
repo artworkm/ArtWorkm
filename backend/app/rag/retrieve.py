@@ -80,3 +80,34 @@ def search_org(
         {**p.payload, "score": round(p.score, 4)}
         for p in res.points
     ]
+
+
+def search_kev_exact(cve_id: str) -> list[dict]:
+    import re
+
+    cve_id = cve_id.strip().upper()
+
+    if not re.fullmatch(r"CVE-\d{4}-\d{4,}", cve_id):
+        raise ValueError("Invalid CVE identifier")
+
+    flt = Filter(
+        must=[
+            FieldCondition(
+                key="kind",
+                match=MatchValue(value="kev")
+            ),
+            FieldCondition(
+                key="cve_id",
+                match=MatchValue(value=cve_id)
+            )
+        ]
+    )
+
+    records, _ = get_client().scroll(
+        collection_name=COLLECTION,
+        scroll_filter=flt,
+        limit=1,
+        with_payload=True
+    )
+
+    return [dict(record.payload) for record in records]

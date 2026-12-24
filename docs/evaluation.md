@@ -763,7 +763,115 @@ The following work remains before Phase 6G can be considered complete:
 
 1. Consolidate the existing evaluation results into a final Phase 6 assessment.
 2. Expand evaluation of detection and analysis quality using representative security datasets.
-3. Assess RAG retrieval and generated analysis quality with a larger evaluation set.
+3. Expand evaluation of generated analysis quality; the expanded RAG retrieval evaluation is documented in Section 28.2.
 4. Evaluate operational resilience and document any remaining security limitations.
 
 **Evaluation status:** In progress. Phase 6G is not yet complete.
+
+### 28.2 Expanded RAG Retrieval Evaluation
+
+The retrieval evaluation dataset was expanded from 30 to 100 questions to provide broader coverage of the knowledge base.
+
+**Evaluation dataset**
+
+| Knowledge category | Questions |
+|---|---:|
+| MITRE ATT&CK | 30 |
+| OWASP documentation | 20 |
+| Security playbooks | 20 |
+| CISA Known Exploited Vulnerabilities (KEV) | 30 |
+| **Total** | **100** |
+
+The 70 semantic questions evaluate retrieval of MITRE techniques, OWASP documents, and security playbooks. The 30 KEV questions use exact CVE identifier lookup.
+
+**Evaluation configuration**
+
+- Knowledge collection: `security_knowledge`
+- Embedding model: `nomic-embed-text`
+- Vector database: Qdrant
+- Semantic evaluation questions: 70
+- Exact KEV lookup questions: 30
+- Semantic retrieval depth: Top 5
+- Semantic evaluation method: Expected technique identifiers or document/playbook titles checked against retrieved metadata.
+
+**Best category-balanced score-merge result**
+
+| Metric | Correct retrievals | Score |
+|---|---:|---:|
+| hit@1 | 50/70 | 71.4% |
+| hit@3 | 65/70 | 92.9% |
+| hit@5 | 68/70 | 97.1% |
+
+Category results:
+
+| Category | Questions | hit@1 | hit@3 | hit@5 |
+|---|---:|---:|---:|---:|
+| MITRE ATT&CK | 30 | 70.0% | 96.7% | 96.7% |
+| OWASP documents | 20 | 80.0% | 95.0% | 100.0% |
+| Playbooks | 20 | 65.0% | 85.0% | 95.0% |
+
+**CISA KEV exact lookup**
+
+- Correct exact lookups: 30/30
+- Accuracy: 100%
+
+This exact-identifier lookup result is reported separately from semantic retrieval metrics.
+
+#### 28.2.1 Retrieval experiments
+
+Several retrieval strategies were compared using the same 70 semantic questions.
+
+| Strategy | hit@1 | hit@3 | hit@5 |
+|---|---:|---:|---:|
+| Original global semantic search | 71.4% | 90.0% | 94.3% |
+| Category-filtered diagnostic | 85.7% | 98.6% | 98.6% |
+| Category-balanced raw score merge | 71.4% | 92.9% | 97.1% |
+| Category-balanced RRF merge | 27.1% | 71.4% | 81.4% |
+| LLM category routing | 74.3% | 85.7% | 85.7% |
+| Targeted query expansion experiment | 72.9% | 94.3% | 98.6% |
+
+The category-filtered result is an oracle-assisted diagnostic because the expected knowledge category is supplied to retrieval. It is not an unbiased production result.
+
+The RRF and mandatory LLM-routing experiments reduced overall retrieval performance compared with the best raw score-merge approach. Score normalization also reduced retrieval performance.
+
+Increasing candidate depth beyond five per category did not improve the top-five results in the category-balanced experiment.
+
+#### 28.2.2 Targeted query expansion
+
+A separate experiment expanded two previously identified difficult queries:
+
+- Network service discovery and port scanning.
+- Repeated failed logins followed by a successful login.
+
+The expanded queries were merged with the original query results, using the highest similarity score for duplicate knowledge identities.
+
+| Metric | Original queries | Expanded queries |
+|---|---:|---:|
+| hit@1 | 71.4% | 72.9% |
+| hit@3 | 92.9% | 94.3% |
+| hit@5 | 97.1% | 98.6% |
+
+The experiment improved all three metrics by approximately 1.5 percentage points.
+
+**Important limitation:** The two expansions were selected after examining known retrieval misses. This introduces test-set-informed tuning and may overstate performance on unseen questions. The expanded result is experimental and should not be treated as an unbiased generalization result or an established production improvement.
+
+No production retrieval implementation was changed as a result of these experiments.
+
+#### 28.2.3 Retrieval evaluation limitations
+
+- The semantic evaluation measures whether expected identifiers or titles appear in retrieved metadata. It does not measure the factual correctness of generated answers.
+- The dataset contains 70 semantic questions, which is useful for development evaluation but remains limited for broad generalization claims.
+- The targeted query expansion experiment was tuned using known misses.
+- The category-filtered diagnostic uses expected categories and therefore cannot represent normal production retrieval without a reliable category-selection mechanism.
+- The evaluation does not establish retrieval quality for every possible user query or organization-specific knowledge base.
+- KEV exact lookup measures identifier matching, not the quality of semantic vulnerability explanations.
+
+**Interpretation:** The category-balanced raw score-merge experiment is the strongest tested general retrieval strategy in this evaluation. The targeted expansion experiment is a promising but test-set-informed result. Further evaluation on an independently prepared query set is required before adopting query expansion in production.
+
+### 28.3 Phase 6G Evaluation Assessment
+
+The expanded retrieval evaluation provides additional quantitative evidence for SentinelAI's knowledge retrieval capability. It also documents the limitations of the tested ranking and query-expansion strategies.
+
+Phase 6G still requires consolidation of the complete evaluation evidence, representative detection and analysis evaluation, operational resilience assessment, and documentation of remaining security limitations.
+
+**Evaluation status:** Expanded RAG retrieval evaluation completed. Overall Phase 6G remains in progress.
